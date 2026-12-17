@@ -146,13 +146,15 @@ function renderFrage() {
     karte.appendChild(liste);
     if (!a) karte.appendChild(h("div", { class: "ap1-aktionen" }, h("button", { class: "mod-cta", onclick: () => antworte(q, [...gew]) }, "Prüfen")));
   } else {
-    const feld = h("input", { type: "text", autocomplete: "off", spellcheck: "false", disabled: !!a, value: a ? a.antwort : (S.entwurf || ""),
+    const feld = h("input", { type: "text", autocomplete: "off", spellcheck: "false", autocorrect: "off", autocapitalize: "off",
+      inputmode: q.typ === "zahl" ? "decimal" : null, enterkeyhint: "done", disabled: !!a, value: a ? a.antwort : (S.entwurf || ""),
       placeholder: q.typ === "zahl" ? `Zahl${q.einheit ? " in " + q.einheit : ""}` : "Antwort",
       oninput: ev => { S.entwurf = ev.target.value; },
       onkeydown: ev => { if (ev.key === "Enter") { ev.preventDefault(); antworte(q, ev.target.value); } } });
     karte.appendChild(h("div", { class: "ap1-felder" }, h("label", { class: `ap1-feld ${a ? (a.ok ? "ok" : "falsch") : ""}` }, feld, q.einheit ? h("span", { class: "ap1-meta" }, q.einheit) : null)));
     if (!a) karte.appendChild(h("div", { class: "ap1-aktionen" }, h("button", { class: "mod-cta", onclick: () => antworte(q, feld.value) }, "Prüfen")));
-    if (!a) setTimeout(() => feld.focus(), 0);
+    // Auf Touchgeräten nicht automatisch fokussieren: die Bildschirmtastatur würde sonst sofort aufspringen
+    if (!a && !window.matchMedia("(pointer: coarse)").matches) setTimeout(() => feld.focus(), 0);
   }
 
   if (a) {

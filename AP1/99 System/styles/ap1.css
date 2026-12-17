@@ -62,9 +62,9 @@
   background: var(--ap1-knopf); color: var(--ap1-text); border: 1px solid var(--ap1-rand);
   border-radius: var(--ap1-radius-klein); box-shadow: none; font-weight: 500;
 }
-.ap1.ap1 button:hover:not(:disabled) { background: var(--ap1-hover); }
+@media (hover: hover) { .ap1.ap1 button:hover:not(:disabled) { background: var(--ap1-hover); } }
 .ap1.ap1 button.mod-cta { background: var(--ap1-akzent); color: var(--ap1-auf-akzent); border-color: var(--ap1-akzent); }
-.ap1.ap1 button.mod-cta:hover:not(:disabled) { background: var(--ap1-akzent); filter: brightness(1.08); }
+@media (hover: hover) { .ap1.ap1 button.mod-cta:hover:not(:disabled) { background: var(--ap1-akzent); filter: brightness(1.08); } }
 .ap1.ap1 button:disabled { opacity: 0.6; cursor: default; }
 .ap1.ap1 input, .ap1.ap1 select, .ap1.ap1 textarea {
   background: var(--ap1-feld); color: var(--ap1-text); border: 1px solid var(--ap1-rand);
@@ -110,7 +110,7 @@
 
 /* ---------------------------------------------------------------- Kopf/Aktionen */
 .ap1.ap1 .ap1-kopf, .ap1.ap1 .ap1-filter, .ap1.ap1 .ap1-aktionen { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
-.ap1.ap1 .ap1-kopf select { flex: 1; min-width: 220px; }
+.ap1.ap1 .ap1-kopf select { flex: 1 1 220px; min-width: 0; max-width: 100%; }
 .ap1.ap1 .ap1-aktionen { margin-top: 16px; }
 .ap1.ap1 .ap1-aktionen.rechts { justify-content: flex-end; margin: 8px 0 0; }
 .ap1.ap1 .ap1-aktionen button.mod-cta { padding-inline: 18px; }
@@ -138,6 +138,32 @@
 .ap1.ap1 .ap1-feld.teilweise { border-color: rgba(var(--ap1-mittel-rgb), 0.7); background: rgba(var(--ap1-mittel-rgb), 0.07); }
 .ap1.ap1 .ap1-feld.teilweise .ap1-feld-status { color: var(--ap1-mittel); }
 
+/* Antippen statt Dropdown (Trainer): Schaltflächen-Gruppen, Feld über die volle Breite */
+.ap1.ap1 .ap1-feld.ap1-feld-breit { grid-template-columns: 1fr 1.6em; }
+.ap1.ap1 .ap1-feld-breit .ap1-feld-label, .ap1.ap1 .ap1-feld-breit .ap1-feld-hinweis { grid-column: 1 / 3; }
+.ap1.ap1 .ap1-feld-breit .ap1-wahl { grid-column: 1 / 2; }
+.ap1.ap1 .ap1-feld-code { font-family: var(--ap1-mono); font-size: 0.9em; overflow-wrap: anywhere; }
+.ap1.ap1 .ap1-wahl { display: flex; flex-wrap: wrap; gap: 6px; }
+.ap1.ap1 .ap1-wahl .ap1-wahl-knopf { flex: 1 1 auto; min-width: 5.5em; white-space: normal; text-align: center; line-height: 1.3; background: var(--ap1-feld); }
+.ap1.ap1 .ap1-wahl-kompakt .ap1-wahl-knopf { flex: 0 0 auto; min-width: 2.9em; font-family: var(--ap1-mono); }
+.ap1.ap1 .ap1-wahl .ap1-wahl-knopf.gewaehlt { background: var(--ap1-akzent); color: var(--ap1-auf-akzent); border-color: var(--ap1-akzent); }
+.ap1.ap1 .ap1-wahl .ap1-wahl-knopf.loesung:not(.gewaehlt) { border: 2px dashed var(--ap1-ok); }
+
+/* Seitlich wischbare Hülle für breite Tabellen und Diagramme */
+.ap1.ap1 .ap1-scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.ap1.ap1 .ap1-scroll > .ap1-tabelle { width: max-content; min-width: 100%; max-width: none; }
+.ap1.ap1 .ap1-scroll .ap1-tabelle th, .ap1.ap1 .ap1-scroll .ap1-tabelle td { overflow-wrap: normal; white-space: nowrap; }
+
+/* Syntaxdiagramme (Railroad): Schienen, Terminale (rund), Nichtterminale (eckig) */
+.ap1.ap1 .ap1-diagramm { margin: 10px 0; padding: 8px; background: var(--ap1-bg); border: 1px solid var(--ap1-rand); border-radius: var(--ap1-radius-klein); }
+.ap1.ap1 svg.ap1-rr { display: block; max-width: none; height: auto; }
+.ap1.ap1 svg.ap1-rr path { fill: none; stroke: var(--ap1-text-leise); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ap1.ap1 svg.ap1-rr path.rr-pfeil { stroke: var(--ap1-akzent-text); }
+.ap1.ap1 svg.ap1-rr rect { stroke-width: 1.6; }
+.ap1.ap1 svg.ap1-rr rect.rr-t { fill: var(--ap1-akzent-weich); stroke: var(--ap1-akzent-text); }
+.ap1.ap1 svg.ap1-rr rect.rr-n { fill: var(--ap1-flaeche); stroke: var(--ap1-text-leise); }
+.ap1.ap1 svg.ap1-rr text { fill: var(--ap1-text); font-family: var(--ap1-mono); font-size: 13px; text-anchor: middle; }
+
 /* ---------------------------------------------------------------- Rückmeldung, Lösungsweg, Nachlernen */
 .ap1.ap1 .ap1-rueckmeldung { margin: 14px 0 6px; padding: 10px 14px; border-radius: var(--ap1-radius-klein); font-weight: 650; }
 .ap1.ap1 .ap1-rueckmeldung.ok { background: rgba(var(--ap1-ok-rgb), 0.14); color: var(--ap1-ok); }
@@ -162,7 +188,7 @@
   height: auto; min-height: 42px; padding: 10px 14px; white-space: normal; line-height: 1.4;
   background: var(--ap1-bg); border: 1px solid var(--ap1-rand); box-shadow: none;
 }
-.ap1.ap1 .ap1-option:hover:not(:disabled) { border-color: var(--ap1-akzent); background: var(--ap1-akzent-weich); }
+@media (hover: hover) { .ap1.ap1 .ap1-option:hover:not(:disabled) { border-color: var(--ap1-akzent); background: var(--ap1-akzent-weich); } }
 .ap1.ap1 .ap1-option.gewaehlt { border-color: var(--ap1-akzent); background: var(--ap1-akzent-weich); }
 .ap1.ap1 .ap1-option.ok { border-color: var(--ap1-ok); background: rgba(var(--ap1-ok-rgb), 0.14); color: var(--ap1-text); }
 .ap1.ap1 .ap1-option.falsch { border-color: var(--ap1-falsch); background: rgba(var(--ap1-falsch-rgb), 0.12); }
@@ -190,7 +216,7 @@
 .ap1.ap1 .ap1-tabelle th, .ap1.ap1 .ap1-tabelle td { border-bottom: 1px solid var(--ap1-rand); padding: 6px 12px; text-align: left; white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
 .ap1.ap1 .ap1-tabelle tr:last-child td { border-bottom: none; }
 .ap1.ap1 .ap1-tabelle th { background: var(--ap1-flaeche); font-weight: 650; font-size: 0.9em; }
-.ap1.ap1 .ap1-bereichsraster { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.ap1.ap1 .ap1-bereichsraster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 10px; }
 .ap1.ap1 .ap1-bereich { min-width: 0; padding: 10px 12px; border-radius: var(--ap1-radius-klein); background: var(--ap1-bg); border: 1px solid var(--ap1-rand); border-top: 3px solid var(--ap1-bereichsfarbe, var(--ap1-akzent)); }
 .ap1.ap1 .ap1-bereich-titel { font-weight: 700; margin-bottom: 6px; color: var(--ap1-bereichsfarbe, var(--ap1-text)); }
 .ap1.ap1 .ap1-bereich-zeile { display: grid; grid-template-columns: 7.2em minmax(30px, 1fr) 3.4em; gap: 8px; align-items: center; font-size: 0.84em; padding: 2px 0; }
@@ -208,7 +234,7 @@
 /* ---------------------------------------------------------------- Selbsteinschätzung */
 .ap1.ap1 .ap1-stufen { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .ap1.ap1 .ap1-stufe { display: flex; flex-direction: column; height: auto; padding: 10px 4px; gap: 2px; white-space: normal; font-size: 0.85em; background: var(--ap1-bg); border: 1px solid var(--ap1-rand); box-shadow: none; }
-.ap1.ap1 .ap1-stufe:hover { border-color: var(--ap1-akzent); }
+@media (hover: hover) { .ap1.ap1 .ap1-stufe:hover { border-color: var(--ap1-akzent); } }
 .ap1.ap1 .ap1-stufe-zahl { font-size: 1.5em; font-weight: 750; }
 .ap1.ap1 .ap1-stufe.aktiv { background: var(--ap1-akzent); color: var(--ap1-auf-akzent); border-color: var(--ap1-akzent); }
 
@@ -217,7 +243,7 @@
 .ap1.ap1 .ap1-kachel { background: var(--ap1-flaeche); border: 1px solid var(--ap1-rand); border-radius: var(--ap1-radius); padding: 14px 16px; }
 .ap1.ap1 .ap1-kachel-wert { font-size: 1.75em; font-weight: 750; font-variant-numeric: tabular-nums; }
 .ap1.ap1 .ap1-kachel-label { color: var(--ap1-text-leise); font-size: 0.86em; }
-.ap1.ap1 .ap1-heatmap { display: grid; grid-template-rows: repeat(7, 14px); grid-auto-flow: column; grid-auto-columns: 14px; gap: 3px; }
+.ap1.ap1 .ap1-heatmap { max-width: 100%; overflow-x: auto; padding-bottom: 4px; display: grid; grid-template-rows: repeat(7, 14px); grid-auto-flow: column; grid-auto-columns: 14px; gap: 3px; }
 .ap1.ap1 .ap1-hm { border-radius: 3px; background: var(--ap1-spur); }
 .ap1.ap1 .ap1-hm.s1 { background: rgba(var(--ap1-ok-rgb), 0.3); }
 .ap1.ap1 .ap1-hm.s2 { background: rgba(var(--ap1-ok-rgb), 0.5); }
@@ -226,7 +252,7 @@
 .ap1.ap1 .ap1-todo { margin: 0; padding-left: 0; list-style: none; }
 .ap1.ap1 .ap1-todo li { padding: 6px 0; border-bottom: 1px solid var(--ap1-rand); }
 .ap1.ap1 .ap1-todo li:last-child { border-bottom: none; }
-.ap1.ap1 .ap1-modulraster { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.ap1.ap1 .ap1-modulraster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 8px; }
 .ap1.ap1 .ap1-modul { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-radius: var(--ap1-radius-klein); background: var(--ap1-bg); border: 1px solid var(--ap1-rand); border-left-width: 4px; font-size: 0.9em; }
 .ap1.ap1 .ap1-modul-id { font-family: var(--ap1-mono); font-weight: 700; color: var(--ap1-text-leise); }
 .ap1.ap1 .ap1-modul.s1 { border-left-color: var(--ap1-falsch); }
@@ -237,7 +263,7 @@
 .ap1.ap1 .ap1-modul.faellig { border-style: dashed; border-left-style: solid; }
 
 /* ---------------------------------------------------------------- Probeprüfung */
-.ap1.ap1 .ap1-pruefung { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin: 14px 0; }
+.ap1.ap1 .ap1-pruefung { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 14px; margin: 14px 0; }
 .ap1.ap1 .ap1-pruefung .ap1-karte { margin: 0; display: flex; flex-direction: column; }
 .ap1.ap1 .ap1-timer-anzeige { text-align: center; margin: 6px 0 4px; }
 .ap1.ap1 .ap1-timer { font-family: var(--ap1-mono); font-size: 3.4em; font-weight: 750; letter-spacing: 2px; font-variant-numeric: tabular-nums; line-height: 1.1; }
@@ -275,10 +301,29 @@
 .ap1.ap1 button.ap1-nicht-gewusst { background: rgba(var(--ap1-falsch-rgb), 0.14); color: var(--ap1-falsch); border: 1px solid rgba(var(--ap1-falsch-rgb), 0.5); box-shadow: none; }
 .ap1.ap1 button.ap1-leise { margin-left: auto; background: transparent; box-shadow: none; color: var(--ap1-text-leise); }
 
+/* ---------------------------------------------------------------- Touch (Handy, Tablet)
+   Fingergerechte Zielgrößen (≥ 44 px) und 16 px Schrift in Eingaben – kleiner zoomt iOS beim Antippen hinein. */
+@media (pointer: coarse) {
+  .ap1.ap1 button { min-height: 44px; padding: 8px 16px; }
+  .ap1.ap1 input, .ap1.ap1 select, .ap1.ap1 textarea, .ap1.ap1 .ap1-feld input, .ap1.ap1 .ap1-feld select { font-size: 16px; height: 44px; }
+  .ap1.ap1 .ap1-punkt input { height: 44px; font-size: 16px; }
+  .ap1.ap1 .ap1-option { min-height: 48px; }
+  .ap1.ap1 .ap1-aktionen button { flex: 1 1 auto; }
+  .ap1.ap1 button, .ap1.ap1 .ap1-option { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+}
+.is-mobile .ap1.ap1 input, .is-mobile .ap1.ap1 select, .is-mobile .ap1.ap1 .ap1-feld input { font-size: 16px; }
+
 /* ---------------------------------------------------------------- Schmal (Handy, Seitenleiste) */
 @media (max-width: 640px) {
-  .ap1.ap1 .ap1-feld { grid-template-columns: 1fr 1.6em; }
+  .ap1.ap1 { font-size: 15.5px; }
+  .ap1.ap1 .ap1-karte { padding: 14px 12px; border-radius: var(--ap1-radius-klein); }
+  .ap1.ap1 .ap1-feld { grid-template-columns: 1fr 1.6em; padding: 8px 10px; }
   .ap1.ap1 .ap1-feld-label, .ap1.ap1 .ap1-feld-hinweis { grid-column: 1 / 3; }
+  .ap1.ap1 .ap1-kopf > * { flex: 1 1 100%; }
   .ap1.ap1 .ap1-stufen { grid-template-columns: repeat(3, 1fr); }
+  .ap1.ap1 .ap1-punkte { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
+  .ap1.ap1 .ap1-bereich-zeile { grid-template-columns: 6em minmax(30px, 1fr) 3.2em; }
   .ap1.ap1 .ap1-timer { font-size: 2.6em; }
+  .ap1.ap1 .ap1-code { padding: 10px; font-size: 0.85em; }
+  .ap1.ap1 button.ap1-leise { margin-left: 0; }
 }

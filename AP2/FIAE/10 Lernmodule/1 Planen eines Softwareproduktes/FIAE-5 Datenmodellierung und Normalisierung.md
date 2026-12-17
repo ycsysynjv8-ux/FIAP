@@ -25,6 +25,8 @@ tags:
 - [ ] Ich kann aus einer Beschreibung Entitätstypen, Attribute, Schlüssel und Beziehungen mit Kardinalitäten modellieren.
 - [ ] Ich kann ein ER-Modell in Tabellen überführen und n:m-Beziehungen auflösen.
 - [ ] Ich kann Redundanz, Einfüge-, Änderungs- und Löschanomalien an Beispielen erklären und bis zur 3. Normalform normalisieren.
+- [ ] Ich kann Schlüsselkandidaten systematisch finden, funktionale, volle und transitive Abhängigkeiten prüfen und die höchste Normalform einer Relation bestimmen.
+- [ ] Ich kann Entitäts-, referentielle und Bereichsintegrität unterscheiden.
 - [ ] Ich kann Probleme der Datenqualität erkennen und Lösungen vorschlagen.
 - [ ] Ich kann NoSQL-Vorteile und den Speicherbedarf großer Datenmengen abschätzen.
 
@@ -111,6 +113,87 @@ erDiagram
 
 Normalisierung vermeidet Anomalien, kostet aber mehr Tabellen und Joins; in Auswertungssystemen wird bewusst **denormalisiert**.
 
+### Schlüssel systematisch bestimmen
+
+| Begriff | Bedeutung | Beispiel (Mitarbeiter) |
+|---|---|---|
+| **Superschlüssel** | Attributmenge, die jede Zeile eindeutig identifiziert | (PersNr, Nachname) |
+| **Schlüsselkandidat** | **minimaler** Superschlüssel – kein Attribut lässt sich weglassen | PersNr · Email · (Nachname, Vorname, GebDatum) |
+| **Primärschlüssel** | der gewählte Kandidat: eindeutig, nie NULL, stabil, möglichst kurz | PersNr |
+| **Natürlicher Schlüssel** | kommt fachlich ohnehin vor | Email, ISBN, Kfz-Kennzeichen |
+| **Künstlicher Schlüssel** (Surrogat) | wird nur zur Identifikation vergeben, ohne fachliche Bedeutung | PersNr, Auto-Increment-ID |
+| **Zusammengesetzter Schlüssel** | besteht aus mehreren Attributen | (TN_Nr, Kurs_Nr) in einer Buchung |
+| **Fremdschlüssel** | verweist auf den Primärschlüssel einer anderen Tabelle | Projekt.Leiter_PersNr → Mitarbeiter.PersNr |
+
+**Vorgehen in der Prüfung:**
+1. Jedes Attribut **einzeln** prüfen: Kommt ein Wert doppelt vor oder kann er leer sein → kein Schlüssel.
+2. **Kombinationen** aus zwei, dann drei Attributen prüfen. Ist eine Kombination eindeutig, prüfen, ob sie **minimal** ist.
+3. **Fachlich** absichern: Eindeutige Beispieldaten beweisen nichts. (LeserNr, Ausleihdatum) ist in vier Beispielzeilen vielleicht eindeutig, ein Leser kann aber am selben Tag zwei Bücher ausleihen.
+4. Natürliche Schlüssel, die sich ändern können (Email, Name), meiden. Im Zweifel einen **künstlichen** Schlüssel einführen und begründen.
+
+### Funktionale Abhängigkeiten
+
+| Begriff | Regel | Prüfung an den Daten |
+|---|---|---|
+| **Funktional abhängig** `A → B` | Zu jedem Wert von A gibt es **genau einen** Wert von B. | Widerlegt durch **ein Gegenbeispiel**: gleicher A-Wert, verschiedene B-Werte. |
+| **Voll funktional abhängig** | B hängt vom **ganzen** zusammengesetzten Schlüssel ab, von keinem Teil allein. | Menge in Bestellposition: weder BestNr noch ArtNr allein bestimmen sie. |
+| **Partiell abhängig** | B hängt schon von einem **Teil** des Schlüssels ab → verletzt die **2. NF**. | ArtNr → ArtName, obwohl der Schlüssel (BestNr, ArtNr) ist. |
+| **Transitiv abhängig** | S → A und A → B, aber **A ↛ S**; A ist kein Schlüssel → verletzt die **3. NF**. | BestNr → KdNr → KdName; KdNr ↛ BestNr, weil K1 mehrere Bestellungen hat. |
+
+> [!tip] Drei Bedingungen der transitiven Abhängigkeit
+> Für „B ist transitiv von S abhängig“ immer **alle drei** nennen: `S → A` ✔ · `A → B` ✔ · `A ↛ S` ✔. Fehlt die dritte, wäre A selbst ein Schlüssel und es läge keine transitive Abhängigkeit vor.
+
+### Normalisieren Schritt für Schritt (Beispiel Kursbuchung)
+
+Ausgangstabelle einer Volkshochschule (Annahme: Gebühr und Dozent hängen am Kurs):
+
+| TN | Teilnehmer | Kurse | Dozent | Gebühr | bezahlt |
+|---|---|---|---|---|---|
+| 501 | Lea Brandt, 47051 Duisburg | K10 Excel Basis, K12 Python Start | D3 Öztürk, D7 Lang | 120 €, 180 € | ja, nein |
+| 502 | Tim Koch, 47057 Duisburg | K10 Excel Basis | D3 Öztürk | 120 € | ja |
+
+Für jeden Schritt: **Verstoß an einer konkreten Zeile zeigen → Fachbegriff nennen → Tabellen mit Schlüsseln angeben.**
+
+1. **1. NF – atomare Werte.** „Lea Brandt, 47051 Duisburg“ ist zusammengesetzt, „K10, K12“ ist eine Wiederholungsgruppe. → Werte aufteilen (Vorname, Nachname, PLZ, Ort, Kurs_Nr, Titel …) und **eine Zeile pro Buchung**. Schlüssel: **(TN_Nr, Kurs_Nr)**, weil weder TN_Nr noch Kurs_Nr allein eindeutig ist.
+2. **2. NF – keine partiellen Abhängigkeiten.** `TN_Nr → Vorname, Nachname, PLZ, Ort` und `Kurs_Nr → Titel, Gebühr, Dozent_Nr, Dozent` hängen nur an einem Schlüsselteil, nur `bezahlt` braucht beide. → Zerlegen:
+   - Teilnehmer(<u>TN_Nr</u>, Vorname, Nachname, PLZ, Ort)
+   - Kurs(<u>Kurs_Nr</u>, Titel, Gebühr, Dozent_Nr, Dozent)
+   - Buchung(<u>TN_Nr</u>↑, <u>Kurs_Nr</u>↑, bezahlt)
+3. **3. NF – keine transitiven Abhängigkeiten.** `Kurs_Nr → Dozent_Nr → Dozent` (D3 hält mehrere Kurse) und `TN_Nr → PLZ → Ort`. → Auslagern:
+   - Teilnehmer(<u>TN_Nr</u>, Vorname, Nachname, PLZ↑) · Ort(<u>PLZ</u>, Ort)
+   - Kurs(<u>Kurs_Nr</u>, Titel, Gebühr, Dozent_Nr↑) · Dozent(<u>Dozent_Nr</u>, Name)
+   - Buchung(<u>TN_Nr</u>↑, <u>Kurs_Nr</u>↑, bezahlt)
+
+Notation: <u>unterstrichen</u> = Primärschlüssel, ↑ = Fremdschlüssel. PLZ → Ort auszulagern ist Lehrbuchstandard; in der Praxis bleibt der Ort oft stehen. In der Prüfung auslagern oder die Entscheidung kurz begründen.
+
+> [!example] Komplette Übungen zum Durchrechnen
+> [[Aufgaben Planen eines Softwareproduktes#P5.6 ★ – Funktionale und volle Abhängigkeit (6 Punkte)|P5.6 Abhängigkeiten]] · [[Aufgaben Planen eines Softwareproduktes#P5.7 ★★ – Transitive Abhängigkeit (6 Punkte)|P5.7 transitive Abhängigkeit]] · [[Aufgaben Planen eines Softwareproduktes#P5.8 ★★★ – Kundenaufträge normalisieren (12 Punkte)|P5.8 Kundenaufträge]] · [[Aufgaben Planen eines Softwareproduktes#P5.9 ★★★ – Wartung von Rädern normalisieren (10 Punkte)|P5.9 Wartung von Rädern]] · [[Aufgaben Planen eines Softwareproduktes#P5.10 ★★★ – Fahrzeugverwaltung (10 Punkte)|P5.10 Fahrzeugverwaltung]]
+
+### Normalform bestimmen (Diagnose)
+
+| Prüffrage | Wenn nein … |
+|---|---|
+| Sind alle Werte **atomar**, gibt es keine Wiederholungsgruppen? | keine NF (0. NF) |
+| Ist der Schlüssel **zusammengesetzt** und hängt ein Nichtschlüsselattribut nur von **einem Teil** ab? | höchstens 1. NF |
+| Hängt ein Nichtschlüsselattribut von einem **anderen Nichtschlüsselattribut** ab? | höchstens 2. NF |
+| sonst | 3. NF |
+
+Beispiele: Rechnung(<u>ReNr</u>, Datum, KdNr, KdOrt) → **2. NF** (einfacher Schlüssel, aber `KdNr → KdOrt` transitiv) · Teilnahme(<u>SchülerNr</u>, <u>KursNr</u>, Note, Kursname) → **1. NF** (`KursNr → Kursname` partiell) · Kunde(<u>KdNr</u>, Name, Telefonnummern) mit „0203-1, 0171-2“ → **keine NF**.
+
+> [!info] Merke
+> Eine Tabelle mit **einfachem** (einspaltigem) Primärschlüssel ist automatisch in der 2. NF, sobald sie in der 1. NF ist – partielle Abhängigkeiten gibt es nur bei zusammengesetzten Schlüsseln.
+
+### Konsistenz und Integrität
+
+**Konsistenz** ist der Zustand widerspruchsfreier Daten. **Integritätsregeln** sind die Mittel, mit denen das DBMS ihn sichert.
+
+| Regel | verletzt, wenn … | im DBMS umgesetzt durch |
+|---|---|---|
+| **Entitätsintegrität** | ein Primärschlüssel doppelt vorkommt oder NULL ist | `PRIMARY KEY` |
+| **Referentielle Integrität** | ein Fremdschlüssel auf einen nicht vorhandenen Datensatz zeigt oder ein referenzierter Datensatz gelöscht wird | `FOREIGN KEY … REFERENCES` mit `ON DELETE RESTRICT / CASCADE / SET NULL` |
+| **Bereichs- bzw. Domänenintegrität** | ein Wert außerhalb des erlaubten Wertebereichs liegt (Menge = −3) | Datentyp, `CHECK`, `NOT NULL`, `DEFAULT` |
+| **Inkonsistenz durch Redundanz** | dieselbe Information an zwei Stellen verschieden steht („Megabit GmbH“ / „Megabyte GmbH“) | Normalisierung |
+
 ---
 
 ## 3. Datenqualität
@@ -133,6 +216,18 @@ Lösungen: Daten **bereinigen** (manuell oder per Skript), Importprogramm mit **
 
 **Fünf Sterne für Linked Open Data (Berners-Lee):** ★ offene Lizenz im Web · ★★ strukturierte, maschinenlesbare Daten · ★★★ offenes Format wie CSV statt proprietärem Tabellenformat · ★★★★ stabile HTTP-URIs für Datensätze und Dinge · ★★★★★ Verknüpfungen zu anderen Datensätzen. Die Stufen bauen aufeinander auf. Bei vier und fünf Sternen kommen Identifikatoren und Verknüpfungen hinzu; die Daten müssen weiterhin offen lizenziert sein. [W3C: 5-Star Linked Data](https://www.w3.org/2011/gld/wiki/5_Star_Linked_Data)
 
+**Lizenzen lesen:** Ohne Lizenzangabe gilt „alle Rechte vorbehalten“ – die Daten dürfen dann nicht weiterverwendet werden.
+
+| Lizenz | kommerziell | bearbeiten | Pflichten | offen im Sinne von Open Data |
+|---|---|---|---|---|
+| **CC0** / **DL-DE Zero 2.0** | ja | ja | keine | ja |
+| **CC BY** / **DL-DE BY 2.0** | ja | ja | Namensnennung | ja |
+| **CC BY-SA** | ja | ja | Namensnennung, Bearbeitung unter **gleicher** Lizenz weitergeben (Share Alike) | ja |
+| **CC BY-NC** | **nein** (Non-Commercial) | ja | Namensnennung | nein |
+| **CC BY-ND** | ja | **nein** (No Derivatives) | Namensnennung | nein |
+
+**Quellenangabe nach TULLU:** **T**itel · **U**rheber · **L**izenz · **L**ink zur Lizenz · **U**rsprung (Fundstelle), bei Änderungen zusätzlich „bearbeitet“. Beispiel: „Ladesäulen NRW“, Land NRW, CC BY 4.0, creativecommons.org/licenses/by/4.0, Portal-URL.
+
 **Heterogene Daten** liegen in unterschiedlichen Formaten oder mit abweichender Struktur vor, etwa Messwerte als CSV, Stationsbeschreibungen als XML und Geräteinformationen als JSON. Gleiche Namen reichen nicht als sicherer Schlüssel. Eine Verknüpfung (Record Linkage) braucht nachvollziehbare Schlüssel oder eine dokumentierte Zuordnungsregel, zum Beispiel Stations-ID + Messzeitpunkt für einen Messwert. Stationsbeschreibungen werden über die Stations-ID angebunden; abweichende Stationsnamen müssen zunächst auf stabile IDs abgebildet werden. Doppelte, nicht zugeordnete und widersprüchliche Datensätze werden protokolliert und fachlich geprüft, statt stillschweigend verworfen.
 
 Ein **Metadatensatz** hält zum Beispiel Titel, Herausgeber, Erstellungszeitraum, Aktualisierungsdatum, Format, Lizenz, Felddefinitionen und Herkunft fest. Für wiederverwendbare Daten dokumentiert er auch Maßeinheiten, Zeitzone, fehlende Werte und stabile Kennungen.
@@ -151,6 +246,9 @@ Bildgröße = Breite × Höhe × Farbtiefe ÷ 8 (unkomprimiert) · × Anzahl Bil
 > - Attribute einer Beziehung (Datum der Behandlung) an eine der Entitäten hängen.
 > - Anomalien nur definieren statt **am Beispiel der Tabelle** zu erklären.
 > - Namen als Primärschlüssel verwenden.
+> - Einen Schlüssel nur aus den Beispieldaten ableiten, ohne die fachliche Eindeutigkeit zu prüfen.
+> - Bei der transitiven Abhängigkeit die Bedingung **A ↛ S** vergessen.
+> - Nach der 1. NF nur eine Tabelle abgeben: Ab der 2. NF wird **zerlegt**, jede Tabelle braucht einen Primärschlüssel, die Verbindung entsteht über Fremdschlüssel.
 
 ### Ergänzung: Datentypen für Medien und Koordinaten
 **BLOB** für Binärdaten (Fotos, PDFs), **DECIMAL(9,6)** oder ein Geodatentyp für Koordinaten, **DECIMAL(10,2)** für Geldbeträge.
@@ -170,13 +268,16 @@ Bildgröße = Breite × Höhe × Farbtiefe ÷ 8 (unkomprimiert) · × Anzahl Bil
 - ER: Entität (Rechteck), Attribut (Oval, Schlüssel unterstrichen), Beziehung (Raute), Kardinalität 1:1, 1:n, n:m.
 - Tabellen: je Entität eine Tabelle; ==🟢1:n → FK auf n-Seite; n:m → Zwischentabelle== (+ Beziehungsattribute).
 - Redundanz → Änderungs-, Einfüge-, Löschanomalie. ==🟢1. NF atomar, 2. NF voll abhängig, 3. NF keine transitiven Abhängigkeiten==.
+- Schlüssel: einzeln, dann Kombinationen prüfen; Kandidat = eindeutig + minimal; fachlich absichern. FD widerlegt man mit einem Gegenbeispiel; transitiv = S → A → B und A ↛ S.
+- Integrität: Entität (PK eindeutig, nicht NULL), referentiell (FK zeigt auf vorhandenen PK), Bereich (CHECK, Datentyp).
+- Lizenzen: CC0/BY/BY-SA offen, NC und ND nicht; Quellenangabe nach TULLU.
 - Datenqualität: Formate, Dubletten, Freitext, fehlende Werte → bereinigen, validieren, Auswahllisten. Open Data braucht eine offene Lizenz und brauchbare Metadaten; heterogene Daten über stabile Schlüssel und dokumentierte Zuordnungsregeln verbinden.
 - Fünf Sterne: offene Lizenz → strukturiert → offenes Format → URIs → Verknüpfungen mit anderen Datensätzen.
 - NoSQL: flexibel, skalierbar. Speicher: ==🔵Pixel × Bit ÷ 8 × Anzahl → TiB==.
 
 ## Direkt üben
 ```dataviewjs
-await dv.view("AP2/99 System/views/trainer", { typen: ["datenmenge", "speicherbedarf", "einheiten"] })
+await dv.view("AP2/99 System/views/trainer", { typen: ["fd-pruefen", "schluessel-finden", "normalform", "datenmenge", "speicherbedarf", "einheiten"] })
 ```
 
 ## Selbstcheck

@@ -60,6 +60,8 @@
       "trainerModul": {
         "netzplan": "FIAE-1", "nutzwert": "FIAE-1",
         "speicherbedarf": "FIAE-5", "datenmenge": "FIAE-5", "einheiten": "FIAE-5",
+        "fd-pruefen": "FIAE-5", "schluessel-finden": "FIAE-5", "normalform": "FIAE-5",
+        "syntaxdiagramm-pruefen": "FIAE-7", "syntaxdiagramm-beschreiben": "FIAE-7", "syntaxdiagramm-bauen": "FIAE-7", "datenformat-fehler": "FIAE-7", "syntax-semantik": "FIAE-7",
         "passwort": "FIAE-8", "schluessel": "FIAE-8",
         "trace": "FIAE-9", "ganzzahl-modulo": "FIAE-9",
         "datentyp-bereich": "FIAE-10", "zahlensysteme": "FIAE-10", "zweierkomplement": "FIAE-10",
@@ -68,6 +70,8 @@
       "trainerAbschnitt": {
         "netzplan": "Netzplan", "nutzwert": "Entscheidungen im Projekt",
         "speicherbedarf": "Speicherbedarf abschätzen", "datenmenge": "Speicherbedarf abschätzen", "einheiten": "Speicherbedarf abschätzen",
+        "fd-pruefen": "Funktionale Abhängigkeiten", "schluessel-finden": "Schlüssel systematisch bestimmen", "normalform": "Normalform bestimmen",
+        "syntaxdiagramm-pruefen": "Syntaxdiagramme", "syntaxdiagramm-beschreiben": "Syntaxdiagramme", "syntaxdiagramm-bauen": "Syntaxdiagramme", "datenformat-fehler": "Syntaxregeln und typische Fehler", "syntax-semantik": "Syntax und Semantik",
         "passwort": "Passwörter sicher speichern", "schluessel": "Verschlüsselungsverfahren",
         "trace": "Schreibtischtest", "ganzzahl-modulo": "Ganzzahldivision und Modulo",
         "datentyp-bereich": "Datentypen", "zahlensysteme": "Datentypen", "zweierkomplement": "Datentypen",

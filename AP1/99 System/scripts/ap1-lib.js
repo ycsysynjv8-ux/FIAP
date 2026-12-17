@@ -271,9 +271,10 @@ function fmt(text) {
 
 function tabelle(zeilen) {
   const [kopf, ...rest] = zeilen;
-  return h("table", { class: "ap1-tabelle" },
+  // Scroll-Hülle: breite Tabellen lassen sich auf dem Handy seitlich wischen, statt das Layout zu sprengen
+  return h("div", { class: "ap1-scroll" }, h("table", { class: "ap1-tabelle" },
     h("thead", {}, h("tr", {}, kopf.map(k => h("th", {}, String(k))))),
-    h("tbody", {}, rest.map(r => h("tr", {}, r.map(c => h("td", {}, String(c)))))));
+    h("tbody", {}, rest.map(r => h("tr", {}, r.map(c => h("td", {}, String(c))))))));
 }
 
 function balken(anteil, klasse = "") {

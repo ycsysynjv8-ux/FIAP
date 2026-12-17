@@ -262,6 +262,146 @@ Eine Kommune veröffentlicht Messwerte zur Luftqualität als CSV, Stationsbeschr
 >
 > **c)** strukturiert ★★ · offenes Format ★★★ · URIs ★★★★ · Verknüpfung ★★★★★ (je 0,5 P)
 
+### P5.6 ★ – Funktionale und volle Abhängigkeit (6 Punkte)
+📘 **Nachlernen:** [[FIAE-5 Datenmodellierung und Normalisierung#Funktionale Abhängigkeiten|FIAE-5 › Funktionale Abhängigkeiten]]
+
+Die Beispieldaten sind so gewählt, dass alle Abhängigkeiten erkennbar sind.
+
+| A | B | C | D |
+|---|---|---|---|
+| 1 | 1 | 1 | 1 |
+| 2 | 1 | 2 | 1 |
+| 2 | 1 | 2 | 2 |
+| 3 | 2 | 1 | 2 |
+
+**a) (3 P)** Gelten `A → B`, `A → C`, `A → D`, `C → A`, `B → C`, `D → B`?
+
+Tabelle **Produkt-Mitarbeiter**, Schlüssel (ID_Mitarbeiter, ID_Produkt):
+
+| ID_Mitarbeiter | ID_Produkt | Name | Produkt | Fertigungsdauer |
+|---|---|---|---|---|
+| 1 | 2 | Huber | Stuhl | 3 Stunden |
+| 2 | 1 | Müller | Tisch | 4 Stunden |
+| 1 | 1 | Huber | Tisch | 5 Stunden |
+
+**b) (2 P)** Welche Attribute sind **voll** funktional vom Schlüssel abhängig, welche nur partiell?
+
+**c) (1 P)** Huber braucht für den Tisch zufällig auch 4 Stunden. Ist damit `ID_Produkt → Fertigungsdauer` gezeigt?
+
+> [!success]- Lösung
+> **a)** `A → B` ja · `A → C` ja · `A → D` **nein** (A = 2 mit D = 1 und 2) · `C → A` **nein** (C = 1 mit A = 1 und 3) · `B → C` **nein** (B = 1 mit C = 1 und 2) · `D → B` **nein** (D = 2 mit B = 1 und 2) (je 0,5 P)
+>
+> **b)** Voll: **Fertigungsdauer** – erst Mitarbeiter **und** Produkt bestimmen sie. Partiell: **Name** (`ID_Mitarbeiter → Name`) und **Produkt** (`ID_Produkt → Produkt`) → die Tabelle ist nicht in der 2. NF. (2 P)
+>
+> **c)** Nein. Eine Abhängigkeit gilt nur, wenn **alle** Mitarbeiter für das Produkt fachlich immer dieselbe Zeit brauchen. Zufällig gleiche Beispieldaten beweisen nichts. (1 P)
+
+### P5.7 ★★ – Transitive Abhängigkeit (6 Punkte)
+📘 **Nachlernen:** [[FIAE-5 Datenmodellierung und Normalisierung#Funktionale Abhängigkeiten|FIAE-5 › Funktionale Abhängigkeiten]]
+
+Tabelle **Abteilungsmitarbeiter**, Primärschlüssel ID_Mitarbeiter:
+
+| ID_Mitarbeiter | Name | ID_Abteilung | Bezeichnung | Bereich |
+|---|---|---|---|---|
+| 1 | Huber | 1 | Planung | Nutzfahrzeuge |
+| 2 | Müller | 1 | Planung | Nutzfahrzeuge |
+| 3 | Ernst | 2 | Fertigung | PKW |
+| 4 | Klein | 3 | Fertigung | Nutzfahrzeuge |
+| 5 | Müller | 2 | Fertigung | PKW |
+
+**a) (2 P)** Welche Attribute sind transitiv von ID_Mitarbeiter abhängig? Begründen Sie mit allen drei Bedingungen.
+
+**b) (1 P)** Warum ist `Bereich` nicht über `Bezeichnung` transitiv abhängig?
+
+**c) (1 P)** Stimmt die Aussage „Tabellen mit zusammengesetztem Schlüssel können keine transitiven Abhängigkeiten enthalten“?
+
+**d) (2 P)** Überführen Sie die Tabelle in die 3. NF.
+
+> [!success]- Lösung
+> **a)** **Bezeichnung** und **Bereich**: `ID_Mitarbeiter → ID_Abteilung` ✔ · `ID_Abteilung → Bezeichnung, Bereich` ✔ · `ID_Abteilung ↛ ID_Mitarbeiter` ✔ (Abteilung 1 hat zwei Mitarbeiter). (2 P)
+>
+> **b)** `Bezeichnung → Bereich` gilt nicht: „Fertigung“ kommt mit PKW **und** Nutzfahrzeuge vor. (1 P)
+>
+> **c)** Falsch. Transitive Abhängigkeiten betreffen Nichtschlüsselattribute untereinander und können bei jedem Schlüssel auftreten. (1 P)
+>
+> **d)** Mitarbeiter(<u>ID_Mitarbeiter</u>, Name, ID_Abteilung↑) · Abteilung(<u>ID_Abteilung</u>, Bezeichnung, Bereich) (2 P)
+
+### P5.8 ★★★ – Kundenaufträge normalisieren (12 Punkte)
+📘 **Nachlernen:** [[FIAE-5 Datenmodellierung und Normalisierung#Normalisieren Schritt für Schritt (Beispiel Kursbuchung)|FIAE-5 › Normalisieren Schritt für Schritt]]
+
+| ID_Auftrag/vom | Kunde | ID_Artikel | Bestellung |
+|---|---|---|---|
+| 101/ 29.09.14 | Megabit GmbH, Zuse Str. 1, 86161 Augsburg | 0801, 0802 | 8x Blue Ray DVD Laufwerk je 200 €, 2x 1,5 TB HDD je 150 € |
+| 102/ 30.10.14 | Phase AG, Roboweg 3, 86166 Augsburg | 0802, 0803 | 2x 1,5 TB HDD je 150 €, 2x Laptop je 900 € |
+| 103/ 30.10.14 | Krause UG, Chipalle 7, 86356 Neusäß | 0804 | 20x DVD Rohlinge je 20 € |
+
+Überführen Sie die Tabelle schrittweise in die 1., 2. und 3. NF. Zeigen Sie in jedem Schritt den Verstoß an einer konkreten Zeile, nennen Sie den Fachbegriff und geben Sie die Tabellen mit Primär- und Fremdschlüsseln an.
+
+> [!success]- Lösung
+> **1. NF (4 P):** Auftrag 101 – `ID_Auftrag/vom`, `Kunde` und `Bestellung` sind **zusammengesetzt**, `ID_Artikel` und `Bestellung` enthalten zwei Artikel (**Wiederholungsgruppe**) → nicht atomar. Aufteilen in Auftrag_ID, Datum, Kundenname, Straße, PLZ, Ort, Artikel_ID, Bezeichnung, Menge, Einzelpreis; eine Zeile pro Artikel. Schlüssel **(Auftrag_ID, Artikel_ID)**.
+>
+> **2. NF (4 P):** „1,5 TB HDD, 150 €“ steht bei Auftrag 101 und 102. `Artikel_ID → Bezeichnung, Einzelpreis` und `Auftrag_ID → Datum, Kundenname, Straße, PLZ, Ort` sind **partielle** Abhängigkeiten. Nur die **Menge** hängt vom ganzen Schlüssel ab.
+> - Auftrag(<u>Auftrag_ID</u>, Datum, Kundenname, Straße, PLZ, Ort)
+> - Artikel(<u>Artikel_ID</u>, Bezeichnung, Einzelpreis)
+> - Auftragsposition(<u>Auftrag_ID</u>↑, <u>Artikel_ID</u>↑, Menge)
+>
+> **3. NF (4 P):** Die Adresse gehört zum Kunden, nicht zum Auftrag: `Auftrag_ID → Kunde → Straße, PLZ` und `PLZ → Ort`; ein Kunde kann mehrere Aufträge haben (Kunde ↛ Auftrag_ID) → **transitiv**. Künstliche Kunden_ID einführen, weil der Name sich ändern oder doppelt vorkommen kann.
+> - Auftrag(<u>Auftrag_ID</u>, Datum, Kunden_ID↑)
+> - Kunde(<u>Kunden_ID</u>, Kundenname, Straße, PLZ↑)
+> - Ort(<u>PLZ</u>, Ort)
+> - Artikel und Auftragsposition bleiben unverändert.
+>
+> Hinweis: In echten Systemen wird der Verkaufspreis zusätzlich in der Auftragsposition gespeichert, damit Preisänderungen alte Aufträge nicht verfälschen.
+
+### P5.9 ★★★ – Wartung von Rädern normalisieren (10 Punkte)
+📘 **Nachlernen:** [[FIAE-5 Datenmodellierung und Normalisierung#Schlüssel systematisch bestimmen|FIAE-5 › Schlüssel systematisch bestimmen]]
+
+| RadID | RadTyp | WartDatum | WartArtID | WartArt | Zeit | MaID | MaName |
+|---|---|---|---|---|---|---|---|
+| E5 | E-Bike 400 | 2019-10-17 | 12, 09, 05 | Bremse, Schaltung, Akku | 30 12 15 | 123, 345, 456 | Klaus Müller, Mike Richter, Kurt Helmig |
+| C2 | Citybike 28 | 2019-10-20 | 03, 12 | Lager, Bremse | 25 10 | 345, 123 | Mike Richter, Klaus Müller |
+| E5 | E-Bike 400 | 2019-11-15 | 09 | Schaltung | 15 | 123 | Klaus Müller |
+
+**a) (3 P)** Überführen Sie die Tabelle in die 1. NF. Bilden Sie einen zusammengesetzten Primärschlüssel aus vorhandenen Attributen und begründen Sie, warum zwei Attribute nicht reichen.
+
+**b) (4 P)** Überführen Sie in die 2. NF. Begründen Sie, warum Zeit und MaID in der Wartungstabelle bleiben.
+
+**c) (3 P)** Überführen Sie in die 3. NF.
+
+> [!success]- Lösung
+> **a)** Wiederholungsgruppe auflösen: eine Zeile pro Wartungsarbeit (6 Zeilen). Schlüssel **(RadID, WartDatum, WartArtID)**: RadID + WartDatum reicht nicht (drei Arbeiten an E5 am 17.10.), RadID + WartArtID reicht nicht (Schaltung an E5 zweimal). (3 P)
+>
+> **b)** `RadID → RadTyp` und `WartArtID → WartArt` sind partiell. Zeit hängt nicht nur von der Wartungsart ab (Bremse 30 bzw. 10 min), MaID auch nicht (Schaltung von 345 und 123) → beide vom ganzen Schlüssel abhängig. (4 P)
+> - Rad(<u>RadID</u>, RadTyp) · Wartungsart(<u>WartArtID</u>, WartArt)
+> - Wartung(<u>RadID</u>↑, <u>WartDatum</u>, <u>WartArtID</u>↑, Zeit, MaID, MaName)
+>
+> **c)** `(RadID, WartDatum, WartArtID) → MaID → MaName`, MaID ↛ Wartung → transitiv. Mitarbeiter(<u>MaID</u>, MaName) · Wartung(<u>RadID</u>↑, <u>WartDatum</u>, <u>WartArtID</u>↑, Zeit, MaID↑). In der Praxis wäre eine künstliche WartungID als Schlüssel einfacher. (3 P)
+
+### P5.10 ★★★ – Fahrzeugverwaltung (10 Punkte)
+📘 **Nachlernen:** [[FIAE-5 Datenmodellierung und Normalisierung#Normalform bestimmen (Diagnose)|FIAE-5 › Normalform bestimmen]]
+
+Eine Firma führt ihre Dienstwagen-Ausleihen in einer Excel-Liste: eine Zeile pro **Fahrzeug**, in einer Zelle stehen bis zu sechs Ausleihen untereinander. Weitere Zellen enthalten „Ford Mondeo“, „Kombi, Benziner“, „47, Franzke, Axel“ und „02.08.–02.08./09:00–12:00“. Außerdem gibt es eine Spalte „gefahrene km“ neben km vorher und km nachher, Tippfehler wie Zeis/Zeiss und zwei Fahrräder, die nie ausgeliehen wurden.
+
+**a) (2 P)** Nennen Sie zwei Verstöße gegen die 1. NF und den Schlüssel der Ausleihtabelle nach der 1. NF.
+
+**b) (2 P)** Welche Anomalie betrifft die beiden nie ausgeliehenen Fahrräder?
+
+**c) (4 P)** Geben Sie das Relationenschema in der 3. NF an. Annahme: Ein Modell bestimmt Marke, Art und Fahrzeugtyp, aber nicht den Antrieb.
+
+**d) (2 P)** Wie gehen Sie mit „gefahrene km“ um?
+
+> [!success]- Lösung
+> **a)** Mehrere Ausleihen in einer Zelle (Wiederholungsgruppe); zusammengesetzte Werte wie „Ford Mondeo“ (Marke + Modell) oder „47, Franzke, Axel“ (Nr + Name + Vorname). Schlüssel **(Fahrzeug-Nr, Datum von)** – ein Fahrzeug höchstens einmal pro Tag. (2 P)
+>
+> **b)** **Einfügeanomalie:** Ohne Ausleihe fehlt „Datum von“ als Teil des Schlüssels, die Räder lassen sich nicht speichern. Erst die 2. NF (eigene Tabelle Fahrzeug) löst das. (2 P)
+>
+> **c)** (4 P)
+> - Fahrzeug(<u>Fahrzeug-Nr</u>, Modell↑, Baujahr, Antrieb, Letzte Inspektion)
+> - Modell(<u>Modell</u>, Marke, Art, Fahrzeugtyp)
+> - Mitarbeiter(<u>Mitarbeiter-Nr</u>, Nachname, Vorname)
+> - Ausleihe(<u>Fahrzeug-Nr</u>↑, <u>Datum von</u>, Datum bis, Uhrzeit von, Uhrzeit bis, Km vorher, Km nachher, Mitarbeiter-Nr↑)
+>
+> **d)** Streichen: Der Wert lässt sich aus Km nachher − Km vorher berechnen. Gespeichert wäre er redundant und könnte widersprechen – genau das ist in der Liste zweimal passiert. (2 P)
+
 ---
 
 ## FIAE-6 Benutzeroberflächen, Barrierefreiheit und Usability

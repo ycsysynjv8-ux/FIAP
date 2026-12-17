@@ -26,6 +26,8 @@ tags:
 - [ ] Ich kann das Konzept einer REST-API erklären, CRUD den HTTP-Methoden zuordnen und einen Request zerlegen.
 - [ ] Ich kenne die HTTP-Statuscode-Klassen und kann eine HTTP-Antwort aufbauen.
 - [ ] Ich kann JSON und XML lesen und Schemavalidierung (XSD) einordnen.
+- [ ] Ich kann Syntaxfehler in CSV, JSON und XML finden, eine DTD lesen und Syntax- von Semantikfehlern unterscheiden.
+- [ ] Ich kann ein Syntaxdiagramm (Railroad-Diagramm) lesen, Eingaben dagegen prüfen und gültige Eingaben bilden.
 - [ ] Ich kann Architekturen (Client-Server, Schichten, MVC, Microservices) vergleichen.
 - [ ] Ich kann Compiler und Interpreter, Bibliotheken, Versionsverwaltung und CI/CD erklären.
 - [ ] Ich kann Netzwerkkonzepte (LAN, SAN, LPWAN/LoRa) zuordnen und den Aufbau eines Ethernet-Frames und einer MAC-Adresse erklären.
@@ -106,6 +108,50 @@ return response
 - **Wohlgeformt (*well-formed*):** Das XML-Dokument hält die allgemeinen **XML-Syntaxregeln** ein (genau ein Wurzelelement, alle Start-Tags werden korrekt geschlossen, Elemente sind sauber verschachtelt, Attributwerte stehen in Anführungszeichen).
 - **Gültig / valide (*valid*):** Das Dokument ist wohlgeformt **und** entspricht zusätzlich einem zugeordneten **Schema (XSD)** oder einer **DTD** (erlaubte Elementnamen, Reihenfolge, Pflichtfelder/Kardinalitäten, Datentypen).
 - **Grenze der Schemavalidierung (XSD):** Sie prüft nur die **Struktur** und Datentypen. **Logische/fachliche Fehler** (z. B. Netto-Summe aus Bruttowerten gebildet) findet sie nicht – dafür braucht es **Unit-Tests** und fachliche Prüfregeln.
+- **DTD lesen:** `<!ELEMENT fuhrpark (fahrzeug+)>` – mindestens ein `fahrzeug` · `<!ELEMENT fahrzeug (marke, modell, km?)>` – genau diese Reihenfolge, `km` optional · `*` = beliebig oft (auch 0) · `|` = Auswahl · `#PCDATA` = Text · `<!ATTLIST fahrzeug nr CDATA #REQUIRED>` – Attribut `nr` ist Pflicht (`#IMPLIED` = optional).
+
+### Syntaxregeln und typische Fehler
+
+| Format | Regeln | typische Fehler |
+|---|---|---|
+| **JSON** | Schlüssel immer in **doppelten** Anführungszeichen · Strings in `"…"` · Zahlen mit **Punkt** · `true`, `false`, `null` klein · Paare mit Komma getrennt, **kein** Komma nach dem letzten Element · keine Kommentare | `'name'`, `name:` ohne Anführungszeichen, `True`, `12,5`, `{"a":1,}` |
+| **XML** | genau **ein** Wurzelelement · jedes Start-Tag wird geschlossen (`<a></a>` oder `<a/>`) · korrekt verschachtelt · **Groß-/Kleinschreibung** zählt · Attributwerte in Anführungszeichen · Namen beginnen nicht mit Ziffer · `&` und `<` im Text maskieren (`&amp;`, `&lt;`) | `<Kunde>…</kunde>`, `nr=7`, `<2marke>`, `A & B` |
+| **CSV** | jede Zeile hat **gleich viele** Felder · ein Trennzeichen (in DE oft `;`, weil `,` Dezimaltrenner ist) · Felder mit Trennzeichen, Zeilenumbruch oder `"` in Anführungszeichen · `"` im Feld wird verdoppelt (`""`) · Kopfzeile optional, aber dokumentieren | fehlendes oder überzähliges Feld, falsches Trennzeichen, `"Firma "Neu""` statt `"Firma ""Neu"""` |
+
+Derselbe Datensatz in drei Formaten:
+
+```text
+CSV   Kennzeichen;Modell;km
+      K-OM-278;Ford Mondeo;54194
+JSON  {"kennzeichen": "K-OM-278", "modell": "Ford Mondeo", "km": 54194}
+XML   <fahrzeug kennzeichen="K-OM-278"><modell>Ford Mondeo</modell><km>54194</km></fahrzeug>
+```
+
+### Syntax und Semantik
+
+- **Syntax** = die **Form**: welche Zeichen in welcher Reihenfolge erlaubt sind (Grammatik). Ein **Parser** bzw. Validator findet Syntaxfehler automatisch.
+- **Semantik** = die **Bedeutung**: ob ein syntaktisch korrekter Inhalt fachlich Sinn ergibt. Dafür braucht es Fachwissen, Schemata mit Wertebereichen oder eigene Prüfregeln.
+- Syntax ist Voraussetzung, garantiert aber keine Semantik: `{"alter": -3}` ist gültiges JSON, `"geburtsdatum": "2026-02-30"` ein gültiger String – beide sind inhaltlich falsch. `"aktiv": "false"` ist syntaktisch korrekt, aber ein String statt eines Wahrheitswerts.
+
+### Syntaxdiagramme (Railroad-Diagramme)
+
+Ein Syntaxdiagramm legt grafisch fest, welche Zeichenfolgen erlaubt sind – also die **Syntax**, nicht die Bedeutung. Lesen: links einsteigen, den Schienen in Pfeilrichtung folgen, rechts ankommen. Eine Eingabe ist **gültig**, wenn es einen Weg gibt, auf dem sie Zeichen für Zeichen abgefahren wird und am Ende nichts übrig bleibt.
+
+| Element | Darstellung | Bedeutung |
+|---|---|---|
+| **Terminal** | abgerundeter Kasten | genau dieses Zeichen bzw. Wort eingeben |
+| **Nichtterminal** | eckiger Kasten | Platzhalter, der in einem eigenen Diagramm oder einer Legende definiert ist (z. B. `Ziffer` = 0–9) |
+| **Sequenz** | Elemente hintereinander | in dieser Reihenfolge |
+| **Auswahl** | Gabelung | genau einer der Wege |
+| **Option** | Umgehung (Bypass) | 0- oder 1-mal |
+| **Wiederholung** | Rückschleife | mindestens einmal, beliebig oft; mit Element in der Schleife (z. B. `,`) als Trenner dazwischen |
+
+Beispiel „Raumnummer“: Auswahl **A | B | C** → optional **-** → Schleife über **Ziffer**. Gültig: `A12`, `B-7`, `C-305`. Ungültig: `D12` (kein D), `a12` (klein), `B-` (keine Ziffer), `B--7` (Bindestrich nur einmal), `B 7` (Leerzeichen kommt nicht vor).
+
+![[syntaxdiagramm-raumnummer.svg]]
+
+Die Schreibweise als **EBNF** beschreibt dasselbe in Textform: `Raum = ("A" | "B" | "C"), ["-"], Ziffer, {Ziffer} ;` – `[ ]` optional, `{ }` beliebig oft, `|` Auswahl. Syntaxdiagramme für JSON (Objekt, Array, Zahl, String) stehen in der Spezifikation auf json.org.
+
 
 ---
 
@@ -186,6 +232,9 @@ Nach dem Rollout muss eine Anwendung **überwacht und betreut** werden.
 > - REST als „Protokoll“ bezeichnen – es ist ein **Architekturstil** auf Basis von HTTP.
 > - Header und Body vertauschen.
 > - Glauben, eine gültige XSD-Validierung garantiere richtige Beträge.
+> - Wohlgeformt und gültig verwechseln: Ohne DTD oder XSD lässt sich nur die Wohlgeformtheit prüfen.
+> - Im Syntaxdiagramm Leerzeichen, Groß-/Kleinschreibung oder Komma statt Punkt „durchgehen lassen“ – erlaubt ist nur, was als Terminal vorkommt.
+> - Option (Bypass) und Wiederholung (Rückschleife) verwechseln: Die Schleife erlaubt **mindestens einmal**.
 
 ### Ergänzung: SOAP und Git
 - **SOAP:** XML-Nachrichten mit festem Aufbau (Envelope, WSDL), strenger Standard. **REST:** HTTP-Methoden auf Ressourcen, meist JSON, leichtgewichtig und zustandslos.
@@ -204,8 +253,15 @@ Nach dem Rollout muss eine Anwendung **überwacht und betreut** werden.
 - Request: Methode + URL (+ Query-Parameter), Header (Content-Type, Authorization), Body.
 - Status: ==🔵2xx Erfolg, 3xx Umleitung, 4xx Client (401/403/404), 5xx Server==.
 - ==🔴XSD prüft Struktur, nicht Logik==. Architektur: Schichten, MVC, Microservices.
+- JSON: doppelte Anführungszeichen, Punkt als Dezimaltrenner, `true/false/null` klein, kein Komma am Ende. XML: eine Wurzel, Tags schließen, Groß-/Kleinschreibung. CSV: gleiche Feldanzahl, `""` im Feld.
+- Syntax = Form (Parser prüft), Semantik = Bedeutung (Fachwissen prüft). Syntaxdiagramm: Terminal rund, Nichtterminal eckig, Gabel = Auswahl, Bypass = optional, Rückschleife = mindestens einmal.
 - Compiler (vorher komplett) vs. Interpreter (zur Laufzeit), Bibliotheken, Git, CI/CD, Code-Signatur.
 - LPWAN/LoRa für IoT, LAN fürs Büro, SAN fürs RZ. Frame: Präambel, Ziel-MAC, Quell-MAC, Typ, Daten, FCS. MAC = 3 Byte OUI + 3 Byte Gerät.
+
+## Direkt üben
+```dataviewjs
+await dv.view("AP2/99 System/views/trainer", { typen: ["syntaxdiagramm-pruefen", "syntaxdiagramm-beschreiben", "syntaxdiagramm-bauen", "datenformat-fehler", "syntax-semantik"] })
+```
 
 ## Selbstcheck
 ```dataviewjs

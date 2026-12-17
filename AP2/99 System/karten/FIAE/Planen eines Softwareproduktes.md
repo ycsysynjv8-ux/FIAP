@@ -89,6 +89,16 @@ Was bedeutet die Kardinalität 1:1?::Jedem Datensatz ist höchstens ein Datensat
 Nennen Sie drei Merkmale von Datenqualität.::Vollständigkeit, Korrektheit, Konsistenz, Aktualität, Eindeutigkeit (keine Dubletten)
 Wann ist eine NoSQL-Datenbank sinnvoll?::Große, schnell wachsende oder unstrukturierte Datenmengen, hoher Schreibdurchsatz, horizontale Skalierung
 Was bedeutet ACID?::Atomarität, Konsistenz, Isolation, Dauerhaftigkeit von Transaktionen
+Was ist ein Schlüsselkandidat?::Eine minimale Attributmenge, die jede Zeile eindeutig identifiziert – kein Attribut lässt sich weglassen
+Natürlicher oder künstlicher Schlüssel?::Natürlich: kommt fachlich vor (E-Mail, ISBN) · künstlich: nur zur Identifikation vergeben (PersNr, Auto-ID) – stabil, kurz, ohne Bedeutung
+Wie findet man systematisch einen Primärschlüssel?::Erst einzelne Attribute, dann Kombinationen auf Eindeutigkeit prüfen, Minimalität prüfen, fachlich absichern (Beispieldaten beweisen nichts)
+Wann gilt die funktionale Abhängigkeit A → B?::Wenn zu jedem Wert von A genau ein Wert von B gehört; widerlegt durch ein Gegenbeispiel mit gleichem A und verschiedenem B
+Was ist eine partielle Abhängigkeit?::Ein Nichtschlüsselattribut hängt nur von einem Teil des zusammengesetzten Schlüssels ab → verletzt die 2. NF
+Drei Bedingungen der transitiven Abhängigkeit S → A → B?::S → A, A → B und A ↛ S (A ist kein Schlüssel) → verletzt die 3. NF
+Prüfreihenfolge Normalform?::Atomar? sonst 0. NF · bei zusammengesetztem Schlüssel partiell abhängig? dann 1. NF · Nichtschlüssel → Nichtschlüssel? dann 2. NF · sonst 3. NF
+Entitäts-, referentielle und Bereichsintegrität?::Entität: PK eindeutig, nicht NULL · referentiell: FK zeigt auf vorhandenen PK · Bereich: Wert im erlaubten Wertebereich (Datentyp, CHECK)
+Welche CC-Lizenzen sind Open-Data-konform?::CC0, CC BY, CC BY-SA (auch DL-DE Zero/BY) · nicht: NC (nicht kommerziell) und ND (keine Bearbeitung)
+Wofür steht TULLU?::Quellenangabe: Titel, Urheber, Lizenz, Link zur Lizenz, Ursprung (bei Änderung „bearbeitet“)
 
 ## FIAE-6 Benutzeroberflächen, Barrierefreiheit und Usability
 
@@ -123,6 +133,14 @@ Was ist LPWAN?::Low Power Wide Area Network (z. B. LoRaWAN) – große Reichweit
 Was ist ein cyber-physisches System?::Verbund aus Sensoren, Steuerung mit eingebetteter Software und Aktoren, der vernetzt auf die physische Welt einwirkt (z. B. automatische Bewässerung)
 Unterschied Sensor und Aktor?::Sensor misst eine physikalische Größe · Aktor setzt ein Steuersignal in eine Wirkung um (Ventil, Motor)
 Unterschied Incident- und Problem-Management?::Incident: Betrieb schnell wiederherstellen (Workaround) · Problem: Ursache wiederkehrender Störungen dauerhaft beseitigen
+JSON-Syntaxregeln?::Schlüssel und Strings in doppelten Anführungszeichen, Dezimalpunkt, true/false/null klein, kein Komma nach dem letzten Element, keine Kommentare
+Wann ist XML wohlgeformt?::Genau ein Wurzelelement, alle Tags geschlossen und korrekt verschachtelt, gleiche Groß-/Kleinschreibung, Attributwerte in Anführungszeichen, & und < maskiert
+CSV-Regeln?::Jede Zeile gleich viele Felder, ein Trennzeichen, Felder mit Trennzeichen oder Umbruch in Anführungszeichen, Anführungszeichen im Feld verdoppeln
+DTD: Bedeutung von ? + * und |?::? 0- oder 1-mal · + mindestens einmal · * beliebig oft · | Auswahl · Komma = feste Reihenfolge
+Syntax oder Semantik?::Syntax = Form, prüft ein Parser · Semantik = Bedeutung, prüft Fachwissen (gültiges JSON mit Alter -3 ist ein Semantikfehler)
+Syntaxdiagramm: Terminal und Nichtterminal?::Terminal (abgerundet) = genau dieses Zeichen eingeben · Nichtterminal (eckig) = Platzhalter, anderswo definiert
+Syntaxdiagramm: Gabel, Bypass, Rückschleife?::Gabel = Auswahl · Bypass = optional (0- oder 1-mal) · Rückschleife = mindestens einmal, beliebig oft (Element darauf = Trenner)
+Wann ist eine Eingabe laut Syntaxdiagramm gültig?::Wenn ein Weg von links nach rechts existiert, der sie Zeichen für Zeichen vollständig abfährt – ohne Rest und ohne fehlendes Zeichen
 
 ## FIAE-8 Sicherheit in der Softwareentwicklung
 

@@ -135,6 +135,8 @@ function pruefeFeld(feld, eingabe) {
       return { ok: a === b };
     }
     case "wahl": return { ok: normText(roh) === normText(loes) };
+    case "regel": return feld.pruefe(roh);  // eigene Prüffunktion des Generators → {ok, hinweis?}
+    case "mehrfach":  // Mehrfachauswahl per Antippen, Wert = Auswahl mit Komma getrennt
     case "menge": {  // Reihenfolge egal, z. B. kritischer Pfad „A, C, E“
       const a = normText(roh).split(/[\s,;\-–>→]+/).filter(Boolean).sort().join(",");
       const b = [...loes].map(normText).sort().join(",");
@@ -1569,6 +1571,441 @@ G["sozialversicherung"] = {
         `AN: ${euro(brutto)} × ${de((kv + zusatz + rv + av + pv) / 2 * 100 + (kinderlos ? 0.6 : 0), 2)} % = **${euro(an)}**`, `AG: ${euro(brutto)} × ${de((kv + zusatz + rv + av + pv) / 2 * 100, 2)} % = **${euro(ag)}**`,
         "Die gesetzliche Unfallversicherung zahlt der Arbeitgeber allein (Berufsgenossenschaft)."],
     };
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Syntaxdiagramme (Railroad-Diagramme): kleine Zeichenbibliothek, liefert SVG als Text.
+// Schreibweise wie bei railroad-diagrams (Tab Atkins): Diagram, Sequence, Choice(normal, …), Optional,
+// OneOrMore(element, trenner), NonTerminal; ein String ist ein Terminal. Farben kommen aus ap1.css (.ap1-rr).
+// ---------------------------------------------------------------------------
+const RR_R = 8, RR_VS = 10, RR_GAP = 10, RR_CW = 8.2, RR_H = 12;
+function rrEsc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function rrH(x1, y, x2) { return x2 > x1 ? `<path d="M${x1} ${y}H${x2}"/>` : ""; }
+function rrKasten(text, terminal) {
+  const w = Math.max(30, Math.round(text.length * RR_CW + 22));
+  return { w, up: RR_H, down: RR_H, zeichne(x, y) {
+    return `<rect class="${terminal ? "rr-t" : "rr-n"}" x="${x}" y="${y - RR_H}" width="${w}" height="${2 * RR_H}" rx="${terminal ? RR_H : 3}"/>` +
+      `<text x="${x + w / 2}" y="${y + 4.5}">${rrEsc(text)}</text>`;
+  } };
+}
+function rrEl(x) { return typeof x === "string" ? rrKasten(x, true) : x; }
+function Terminal(t) { return rrKasten(t, true); }
+function NonTerminal(t) { return rrKasten(t, false); }
+function Skip() { return { w: 0, up: 0, down: 0, zeichne() { return ""; } }; }
+function Sequence(...elemente) {
+  const it = elemente.map(rrEl);
+  return { w: it.reduce((s, i) => s + i.w, 0) + RR_GAP * (it.length - 1), up: Math.max(0, ...it.map(i => i.up)), down: Math.max(0, ...it.map(i => i.down)),
+    zeichne(x, y) {
+      let s = "", cx = x;
+      it.forEach((i, k) => { if (k) { s += rrH(cx, y, cx + RR_GAP); cx += RR_GAP; } s += i.zeichne(cx, y); cx += i.w; });
+      return s;
+    } };
+}
+// Auswahl: Element `normal` liegt auf der Hauptschiene, davor stehende darüber, danach stehende darunter
+function Choice(normal, ...elemente) {
+  const it = elemente.map(rrEl), R = RR_R;
+  const innen = Math.max(...it.map(i => i.w)), w = innen + 4 * R;
+  const dy = it.map(() => 0);
+  for (let k = normal - 1; k >= 0; k--) dy[k] = dy[k + 1] - Math.max(2 * R, it[k + 1].up + RR_VS + it[k].down);
+  for (let k = normal + 1; k < it.length; k++) dy[k] = dy[k - 1] + Math.max(2 * R, it[k - 1].down + RR_VS + it[k].up);
+  return { w, up: Math.max(...it.map((i, k) => i.up - dy[k])), down: Math.max(...it.map((i, k) => i.down + dy[k])),
+    zeichne(x, y) {
+      let s = ""; const xe = x + w;
+      it.forEach((i, k) => {
+        const d = dy[k], ix = x + 2 * R + (innen - i.w) / 2, ox = ix + i.w;
+        if (d === 0) s += rrH(x, y, ix) + i.zeichne(ix, y) + rrH(ox, y, xe);
+        else if (d > 0) s += `<path d="M${x} ${y}a${R} ${R} 0 0 1 ${R} ${R}v${d - 2 * R}a${R} ${R} 0 0 0 ${R} ${R}H${ix}"/>` + i.zeichne(ix, y + d) +
+          `<path d="M${ox} ${y + d}H${xe - 2 * R}a${R} ${R} 0 0 0 ${R} ${-R}v${-(d - 2 * R)}a${R} ${R} 0 0 1 ${R} ${-R}"/>`;
+        else s += `<path d="M${x} ${y}a${R} ${R} 0 0 0 ${R} ${-R}v${d + 2 * R}a${R} ${R} 0 0 1 ${R} ${-R}H${ix}"/>` + i.zeichne(ix, y + d) +
+          `<path d="M${ox} ${y + d}H${xe - 2 * R}a${R} ${R} 0 0 1 ${R} ${R}v${-d - 2 * R}a${R} ${R} 0 0 0 ${R} ${R}"/>`;
+      });
+      return s;
+    } };
+}
+function Optional(element) { return Choice(1, Skip(), element); }
+// Wiederholung: Element mindestens einmal, Rückweg unten (optional mit Trenner, z. B. ",")
+function OneOrMore(element, trenner) {
+  const i = rrEl(element), t = trenner === undefined ? Skip() : rrEl(trenner), R = RR_R;
+  const innen = Math.max(i.w, t.w, 24), w = innen + 4 * R, d = Math.max(2 * R, i.down + RR_VS + t.up);
+  return { w, up: i.up, down: d + t.down, zeichne(x, y) {
+    const xe = x + w, ix = x + 2 * R + (innen - i.w) / 2, tx = x + 2 * R + (innen - t.w) / 2, yr = y + d;
+    let s = rrH(x, y, ix) + i.zeichne(ix, y) + rrH(ix + i.w, y, xe);
+    s += `<path d="M${xe - 2 * R} ${y}a${R} ${R} 0 0 1 ${R} ${R}v${d - 2 * R}a${R} ${R} 0 0 1 ${-R} ${R}H${tx + t.w}"/>` + t.zeichne(tx, yr) +
+      `<path d="M${tx} ${yr}H${x + 2 * R}a${R} ${R} 0 0 1 ${-R} ${-R}v${-(d - 2 * R)}a${R} ${R} 0 0 1 ${R} ${-R}"/>`;
+    const links = tx - (x + 2 * R), px = links >= 14 ? x + 2 * R + links / 2 : (tx + t.w + xe - 2 * R) / 2;
+    s += `<path class="rr-pfeil" d="M${px + 3} ${yr - 4}L${px - 3} ${yr}L${px + 3} ${yr + 4}"/>`;
+    return s;
+  } };
+}
+function ZeroOrMore(element, trenner) { return Optional(OneOrMore(element, trenner)); }
+function Diagram(...elemente) {
+  const seq = Sequence(...elemente), rand = 10, anschluss = 16;
+  const breite = Math.ceil(seq.w + 2 * rand + 2 * anschluss), hoehe = Math.ceil(seq.up + seq.down + 2 * rand), y = rand + seq.up, xs = rand + anschluss;
+  const inhalt = `<path d="M${rand} ${y - 8}v16M${rand + 4} ${y - 8}v16"/>` + rrH(rand, y, xs) + seq.zeichne(xs, y) + rrH(xs + seq.w, y, xs + seq.w + anschluss) +
+    `<path d="M${xs + seq.w + anschluss - 4} ${y - 8}v16M${xs + seq.w + anschluss} ${y - 8}v16"/>`;
+  return `<svg class="ap1-rr" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${breite} ${hoehe}" width="${breite}" height="${hoehe}" role="img" aria-label="Syntaxdiagramm">${inhalt}</svg>`;
+}
+
+function ziffern(n) { return Array.from({ length: n }, () => rnd(0, 9)).join(""); }
+function buchstaben(n, gross) { return Array.from({ length: n }, () => String.fromCharCode((gross ? 65 : 97) + rnd(0, 25))).join(""); }
+function zwei(n) { return String(n).padStart(2, "0"); }
+
+// Diagramme mit Erzeuger gültiger Eingaben (gen), typischen Fehlern (fehler: [Umbau, Begründung]), Bauaufträgen und Beschreibung
+const SYNTAXDIAGRAMME = [
+  { name: "Raumnummer", legende: "Ziffer = 0 bis 9",
+    bau: () => Diagram(Choice(1, "A", "B", "C"), Optional("-"), OneOrMore(NonTerminal("Ziffer"))), re: /^[ABC]-?\d+$/,
+    gen: () => wahl(["A", "B", "C"]) + (rnd(0, 1) ? "-" : "") + ziffern(rnd(1, 3)),
+    fehler: [[s => "D" + s.slice(1), "„D“ ist kein erlaubter Gebäudebuchstabe (nur A, B, C)."], [s => s[0].toLowerCase() + s.slice(1), "Kleinbuchstaben passen nicht zum Terminal „A“, „B“ oder „C“."],
+      [s => s.replace(/\d+$/, ""), "Es muss mindestens eine Ziffer folgen."], [s => s[0] + "--" + s.replace(/^[A-Z]-?/, ""), "Der Bindestrich ist höchstens einmal erlaubt."],
+      [s => s[0] + " " + s.slice(1), "Ein Leerzeichen kommt im Diagramm nicht vor."], [s => "AB" + s.slice(1), "Nur ein Gebäudebuchstabe ist erlaubt."],
+      [s => s + "-", "Nach den Ziffern folgt nichts mehr."]],
+    bauauftraege: [["mit Bindestrich und genau drei Ziffern", s => /^[ABC]-\d{3}$/.test(s)], ["im Gebäude C, ohne Bindestrich", s => /^C\d+$/.test(s)], ["mit genau einer Ziffer", s => /^[ABC]-?\d$/.test(s)]],
+    beschreibung: "Genau ein Buchstabe A, B oder C, danach optional ein Bindestrich, danach mindestens eine Ziffer.",
+    falsch: ["Ein Buchstabe A, B oder C, danach genau ein Bindestrich und genau eine Ziffer.", "Beliebig viele Buchstaben A bis C, danach optional Ziffern.", "Mindestens eine Ziffer, danach ein Buchstabe A, B oder C."] },
+  { name: "Dezimalzahl", legende: "Ziffer = 0 bis 9",
+    bau: () => Diagram(Optional("-"), OneOrMore(NonTerminal("Ziffer")), Optional(Sequence(".", OneOrMore(NonTerminal("Ziffer"))))), re: /^-?\d+(\.\d+)?$/,
+    gen: () => (rnd(0, 1) ? "-" : "") + ziffern(rnd(1, 3)) + (rnd(0, 1) ? "." + ziffern(rnd(1, 2)) : ""),
+    fehler: [[() => "." + ziffern(rnd(1, 2)), "Die Zahl muss mit einer Ziffer beginnen."], [s => s.replace(/\.\d+$/, "") + ".", "Nach dem Punkt fehlt mindestens eine Ziffer."],
+      [s => s.includes(".") ? s.replace(".", ",") : s + "," + ziffern(1), "„,“ ist kein Terminal – der Dezimaltrenner ist „.“."], [s => "+" + s.replace(/^-/, ""), "„+“ kommt im Diagramm nicht vor."],
+      [s => (s.includes(".") ? s : s + ".1") + ".5", "Der Nachkommateil darf nur einmal vorkommen."], [s => "--" + s.replace(/^-/, ""), "Das Minus ist höchstens einmal erlaubt."],
+      [s => s + "e3", "„e“ ist kein Terminal."]],
+    bauauftraege: [["negativ mit genau zwei Nachkommastellen", s => /^-\d+\.\d\d$/.test(s)], ["größer als 0 und kleiner als 1", s => parseFloat(s) > 0 && parseFloat(s) < 1], ["ganzzahlig und negativ", s => /^-\d+$/.test(s)]],
+    beschreibung: "Optional ein Minus, dann mindestens eine Ziffer, dann optional ein Punkt mit mindestens einer Ziffer.",
+    falsch: ["Optional ein Plus oder Minus, dann Ziffern mit beliebig vielen Punkten.", "Mindestens eine Ziffer, dann zwingend ein Punkt und Nachkommastellen.", "Optional ein Minus, dann ein Punkt, dann Ziffern."] },
+  { name: "Kfz-Kennzeichen (vereinfacht)", legende: "Buchstabe = A bis Z (groß), Ziffer = 0 bis 9",
+    bau: () => Diagram(OneOrMore(NonTerminal("Buchstabe")), "-", OneOrMore(NonTerminal("Buchstabe")), OneOrMore(NonTerminal("Ziffer")), Optional("E")), re: /^[A-Z]+-[A-Z]+\d+E?$/,
+    gen: () => buchstaben(rnd(1, 3), true) + "-" + buchstaben(rnd(1, 2), true) + rnd(1, 9) + ziffern(rnd(0, 2)) + (rnd(0, 2) ? "" : "E"),
+    fehler: [[s => s.replace("-", ""), "Der Bindestrich nach dem ersten Buchstabenblock fehlt."], [s => s.toLowerCase(), "Kleinbuchstaben passen nicht (nur A–Z groß)."],
+      [s => s.replace(/([A-Z])(\d)/, "$1-$2"), "Ein zweiter Bindestrich ist nicht vorgesehen."], [s => s.replace(/E$/, "") + "H", "Als Zusatz ist nur „E“ erlaubt."],
+      [s => s.replace(/\d+E?$/, ""), "Es fehlt mindestens eine Ziffer."], [s => s.replace("-", " - "), "Leerzeichen kommen im Diagramm nicht vor."]],
+    bauauftraege: [["ein E-Kennzeichen mit genau einem Buchstaben vor dem Bindestrich", s => /^[A-Z]-[A-Z]+\d+E$/.test(s)], ["ohne E, mit genau vier Ziffern", s => /^[A-Z]+-[A-Z]+\d{4}$/.test(s)]],
+    beschreibung: "Mindestens ein Großbuchstabe, ein Bindestrich, mindestens ein Großbuchstabe, mindestens eine Ziffer, optional ein E.",
+    falsch: ["Genau drei Buchstaben, Bindestrich, genau zwei Buchstaben, genau vier Ziffern.", "Buchstaben und Ziffern in beliebiger Reihenfolge, optional ein E.", "Mindestens ein Buchstabe, Bindestrich, mindestens eine Ziffer, dann Buchstaben."] },
+  { name: "E-Mail-Adresse (vereinfacht)", legende: "Buchstabe = a bis z (klein), Ziffer = 0 bis 9",
+    bau: () => Diagram(OneOrMore(Choice(0, NonTerminal("Buchstabe"), NonTerminal("Ziffer"), ".")), "@", OneOrMore(NonTerminal("Buchstabe")), ".", Choice(0, "de", "com", "org")),
+    re: /^[a-z0-9.]+@[a-z]+\.(de|com|org)$/,
+    gen: () => buchstaben(rnd(3, 6)) + (rnd(0, 1) ? "." + buchstaben(rnd(2, 5)) : "") + (rnd(0, 2) ? "" : ziffern(2)) + "@" + buchstaben(rnd(4, 7)) + "." + wahl(["de", "com", "org"]),
+    fehler: [[s => s.replace("@", ""), "Das @ fehlt."], [s => s.replace(/\.(de|com|org)$/, ".net"), "Nur die Endungen de, com oder org sind erlaubt."],
+      [s => s[0].toUpperCase() + s.slice(1), "Großbuchstaben sind nicht erlaubt."], [s => s.replace("@", "_@"), "„_“ ist kein erlaubtes Zeichen."],
+      [s => s.replace("@", "@@"), "Das @ darf nur einmal vorkommen."], [s => s.replace(/@([a-z]+)/, "@$1-web"), "Hinter dem @ sind nur Buchstaben erlaubt."]],
+    bauauftraege: [["mit einem Punkt vor dem @ und der Endung .org", s => /^[^@]*\.[^@]*@[a-z]+\.org$/.test(s)], ["mit mindestens einer Ziffer vor dem @ und der Endung .de", s => /^[^@]*\d[^@]*@[a-z]+\.de$/.test(s)]],
+    beschreibung: "Mindestens ein Zeichen aus Buchstabe, Ziffer oder Punkt, dann @, dann mindestens ein Buchstabe, dann ein Punkt und de, com oder org.",
+    falsch: ["Beliebige Zeichen, @, beliebige Zeichen.", "Buchstaben, @, Ziffern, Punkt, Endung.", "Optional ein @, dann Buchstaben und eine Endung."] },
+  { name: "Uhrzeit", legende: "Ziffer = 0 bis 9",
+    bau: () => Diagram(Choice(0, Sequence(Choice(0, "0", "1"), NonTerminal("Ziffer")), Sequence("2", Choice(0, "0", "1", "2", "3"))), ":", Choice(0, "0", "1", "2", "3", "4", "5"), NonTerminal("Ziffer")),
+    re: /^([01]\d|2[0-3]):[0-5]\d$/,
+    gen: () => zwei(rnd(0, 23)) + ":" + zwei(rnd(0, 59)),
+    fehler: [[s => "24" + s.slice(2), "Nach „2“ sind nur 0 bis 3 erlaubt."], [s => String(rnd(1, 9)) + s.slice(2), "Die Stunde braucht genau zwei Zeichen."],
+      [s => s.slice(0, 3) + rnd(6, 9) + s[4], "Die erste Minutenziffer darf nur 0 bis 5 sein."], [s => s.replace(":", "."), "Der Trenner muss „:“ sein."],
+      [s => s.replace(":", ""), "Der Doppelpunkt fehlt."], [s => s + "h", "Nach der Minute folgt nichts mehr."], [s => "3" + s.slice(1), "Die erste Ziffer darf nur 0, 1 oder 2 sein."]],
+    bauauftraege: [["eine Uhrzeit nach 20 Uhr", s => /^2[0-3]:[0-5]\d$/.test(s) && s > "20:00"], ["eine Uhrzeit vor 10 Uhr morgens", s => /^0\d:[0-5]\d$/.test(s)]],
+    beschreibung: "Stunde 00 bis 23 (zweistellig), Doppelpunkt, Minute 00 bis 59 (zweistellig).",
+    falsch: ["Stunde 0 bis 24 (ein- oder zweistellig), Doppelpunkt, Minute 0 bis 99.", "Beliebige zwei Ziffern, Doppelpunkt, beliebige zwei Ziffern.", "Stunde 00 bis 29, Doppelpunkt, Minute 00 bis 59."] },
+  { name: "JSON-Objekt (vereinfacht)", legende: "String = Buchstaben a bis z in doppelten Anführungszeichen · Wert = ganze Zahl, String, true, false oder null · keine Leerzeichen",
+    bau: () => Diagram("{", Optional(OneOrMore(Sequence(NonTerminal("String"), ":", NonTerminal("Wert")), ",")), "}"),
+    re: /^\{("[a-z]*":(-?\d+|"[a-z]*"|true|false|null)(,"[a-z]*":(-?\d+|"[a-z]*"|true|false|null))*)?\}$/,
+    gen: () => "{" + Array.from({ length: rnd(0, 3) }, () => '"' + buchstaben(rnd(1, 4)) + '":' + wahl([String(rnd(0, 99)), '"' + buchstaben(rnd(2, 4)) + '"', "true", "false", "null"])).join(",") + "}",
+    fehler: [[s => s === "{}" ? "{,}" : s.slice(0, -1) + ",}", "Nach dem Komma muss ein weiteres Paar folgen."], [s => s === "{}" ? "{'a':1}" : s.split('"').join("'"), "Strings brauchen doppelte Anführungszeichen."],
+      [s => s === "{}" ? "{a:1}" : s.replace(/"([a-z]*)":/, "$1:"), "Der Schlüssel ist ein String und braucht Anführungszeichen."], [s => s === "{}" ? "{ }" : s.replace(":", ": "), "Leerzeichen kommen im Diagramm nicht vor."],
+      [s => s === "{}" ? '{"a":True}' : s.slice(0, -1) + (s.length > 2 ? "," : "") + '"x":True}', "True ist kein erlaubter Wert (nur true)."], [s => "[" + s.slice(1, -1) + "]", "Ein Objekt beginnt mit „{“ und endet mit „}“."]],
+    bauauftraege: [["mit genau zwei Paaren, eines davon mit dem Wert true", s => /:true/.test(s) && (s.match(/":/g) || []).length === 2], ["leeres Objekt", s => s === "{}"]],
+    beschreibung: "Geschweifte Klammer auf, optional Paare aus String, Doppelpunkt und Wert (mehrere durch Komma getrennt), geschweifte Klammer zu.",
+    falsch: ["Klammer auf, beliebig viele Werte jeweils mit Komma dahinter, Klammer zu.", "Mindestens ein Paar ist Pflicht, Paare werden durch Semikolon getrennt.", "Werte ohne Schlüssel, getrennt durch Kommas."] },
+  { name: "Zahlenliste", legende: "Ganzzahl = optional „-“, dann mindestens eine Ziffer · keine Leerzeichen",
+    bau: () => Diagram("[", Optional(OneOrMore(NonTerminal("Ganzzahl"), ",")), "]"), re: /^\[(-?\d+(,-?\d+)*)?\]$/,
+    gen: () => "[" + Array.from({ length: rnd(0, 4) }, () => (rnd(0, 3) ? "" : "-") + rnd(0, 99)).join(",") + "]",
+    fehler: [[s => s === "[]" ? "[,]" : s.slice(0, -1) + ",]", "Nach dem Komma muss eine Zahl folgen."], [s => s === "[]" ? "[1, 2]" : s.replace(/(\d)(,|\])/, "$1 $2"), "Leerzeichen kommen im Diagramm nicht vor."],
+      [s => s === "[]" ? "[+5]" : s.replace("[", "[+"), "„+“ ist nicht erlaubt."], [s => s === "[]" ? "[1.5]" : s.replace(/(\d)(,|\])/, "$1.5$2"), "Ganzzahl: kein Dezimalpunkt erlaubt."],
+      [s => s.slice(0, -1), "Die schließende Klammer fehlt."], [s => s === "[]" ? "[1;2]" : s.replace(/\[(-?\d+)/, "[$1;7"), "Das Trennzeichen ist „,“ – nicht „;“."]],
+    bauauftraege: [["mit genau drei Zahlen, davon genau eine negativ", s => /^\[(-?\d+,){2}-?\d+\]$/.test(s) && (s.match(/-/g) || []).length === 1], ["leere Liste", s => s === "[]"]],
+    beschreibung: "Eckige Klammer auf, optional mindestens eine Ganzzahl (mehrere durch Komma getrennt), eckige Klammer zu.",
+    falsch: ["Eckige Klammer auf, mindestens eine Zahl mit Komma dahinter, eckige Klammer zu.", "Zahlen durch Komma getrennt, ohne Klammern.", "Eckige Klammer auf, genau eine Zahl, eckige Klammer zu."] },
+];
+const RR_LESEHILFE = "Lesen: links beginnen, den Schienen folgen, rechts ankommen. Abgerundeter Kasten = Terminal (genau dieses Zeichen), eckiger Kasten = Nichtterminal (Platzhalter aus der Legende). Gabel = Auswahl, Bypass = optional, Rückschleife (‹) = Wiederholung.";
+function rrAufgabe(d, text) { return { titel: `Syntaxdiagramm „${d.name}“`, text, svg: d.bau(), hinweis: `Legende: ${d.legende}` }; }
+
+G["syntaxdiagramm-pruefen"] = {
+  titel: "Syntaxdiagramm: Eingaben prüfen", bereich: "Anwendungsentwicklung", modul: "FIAE-7",
+  erzeuge() {
+    const d = wahl(SYNTAXDIAGRAMME), eintraege = new Map();
+    for (let g = 0; eintraege.size < rnd(2, 3) && g < 60; g++) { const s = d.gen(); if (d.re.test(s)) eintraege.set(s, ""); }
+    for (let g = 0; eintraege.size < 5 && g < 300; g++) { const fe = wahl(d.fehler), s = fe[0](d.gen()); if (s && !eintraege.has(s)) eintraege.set(s, d.re.test(s) ? "" : fe[1]); }
+    const liste = mische([...eintraege]);
+    return Object.assign(rrAufgabe(d, "Ist die Eingabe laut Diagramm **gültig** oder **ungültig**?"), {
+      felder: liste.map(([s]) => f(s, "wahl", d.re.test(s) ? "gültig" : "ungültig", { optionen: ["gültig", "ungültig"], code: true })),
+      weg: [...liste.map(([s, grund]) => d.re.test(s) ? `\`${s}\` – **gültig**` : `\`${s}\` – **ungültig**: ${grund}`), `Beschreibung: ${d.beschreibung}`, RR_LESEHILFE],
+    });
+  },
+};
+
+G["syntaxdiagramm-beschreiben"] = {
+  titel: "Syntaxdiagramm: Beschreibung zuordnen", bereich: "Anwendungsentwicklung", modul: "FIAE-7",
+  erzeuge() {
+    const d = wahl(SYNTAXDIAGRAMME);
+    return Object.assign(rrAufgabe(d, "Welche Beschreibung passt genau zum Diagramm?"), {
+      felder: [f("Beschreibung", "wahl", d.beschreibung, { optionen: mische([d.beschreibung, ...d.falsch]) })],
+      weg: [`Richtig: ${d.beschreibung}`, "Achte auf Bypässe (optional = 0- oder 1-mal) und Rückschleifen (mindestens einmal, beliebig oft). Steht der Bypass um eine Schleife, ist das Ganze 0-mal bis beliebig oft möglich.", RR_LESEHILFE],
+    });
+  },
+};
+
+G["syntaxdiagramm-bauen"] = {
+  titel: "Syntaxdiagramm: gültige Eingabe bilden", bereich: "Anwendungsentwicklung", modul: "FIAE-7",
+  erzeuge() {
+    for (let versuch = 0; versuch < 20; versuch++) {
+      const d = wahl(SYNTAXDIAGRAMME), b = wahl(d.bauauftraege);
+      let beispiel = null;
+      for (let g = 0; g < 2000 && !beispiel; g++) { const s = d.gen(); if (d.re.test(s) && b[1](s)) beispiel = s; }
+      if (!beispiel) continue;
+      return Object.assign(rrAufgabe(d, `Gib eine laut Diagramm gültige Eingabe an: **${b[0]}**.`), {
+        felder: [f("Deine Eingabe", "regel", beispiel, {
+          anzeige: `zum Beispiel ${beispiel}`, roh: true,
+          pruefe: s => !d.re.test(s) ? { ok: false, hinweis: "Laut Diagramm ungültig – fahre jedes Zeichen auf den Schienen ab." }
+            : !b[1](s) ? { ok: false, teilweise: true, hinweis: "Gültig laut Diagramm, erfüllt aber die Bedingung nicht." } : { ok: true },
+        })],
+        weg: [`Ein möglicher Weg: \`${beispiel}\``, `Beschreibung: ${d.beschreibung}`, "Erst den Weg durch das Diagramm festlegen, dann die Zeichen aufschreiben. Leerzeichen sind nur erlaubt, wenn sie als Terminal vorkommen."],
+      });
+    }
+    throw new Error("Kein Bauauftrag erzeugbar");
+  },
+};
+
+// ---------------------------------------------------------------- Datenformate: Fehler finden, Syntax und Semantik
+const JSON_DOMAENEN = [
+  [["kurs", "s", ["SQL Kompakt", "Python Start", "XML Basis"]], ["dozent", "s", ["Öztürk", "Lang", "Peters"]], ["plaetze", "i", [8, 12, 16]], ["gebuehr", "d", [149.5, 180.0, 99.9]], ["online", "b", [true, false]], ["raum", "i", [104, 204, 311]]],
+  [["kennzeichen", "s", ["K-OM-278", "K-OM-281", "DU-XY-12"]], ["modell", "s", ["Ford Mondeo", "Smart Fortwo", "VW ID.3"]], ["baujahr", "i", [2019, 2021, 2023]], ["km", "i", [15500, 54194, 8120]], ["elektro", "b", [true, false]], ["verbrauch", "d", [5.8, 6.4, 17.2]]],
+  [["artikel", "s", ["Maus", "Tastatur", "Headset"]], ["artNr", "s", ["A-100", "A-215", "B-033"]], ["preis", "d", [19.99, 49.9, 89.0]], ["lager", "i", [0, 12, 250]], ["aktiv", "b", [true, false]], ["gewicht", "d", [0.12, 0.85, 0.3]]],
+];
+function jsonWert(typ, v) { return typ === "s" ? `"${v}"` : typ === "d" ? String(v.toFixed(2)).replace(/0$/, "") : String(v); }
+const JSON_FEHLER = [
+  { passt: () => true, mach: (p, z) => z.replace(`"${p.k}"`, `'${p.k}'`), grund: "Schlüssel in einfachen Anführungszeichen – JSON verlangt `\"…\"`." },
+  { passt: () => true, mach: (p, z) => z.replace(`"${p.k}"`, p.k), grund: "Schlüssel ohne Anführungszeichen." },
+  { passt: p => p.t === "b", mach: (p, z) => z.replace(/true|false/, m => m[0].toUpperCase() + m.slice(1)), grund: "`True`/`False` groß geschrieben – in JSON nur `true`/`false`." },
+  { passt: p => p.t === "d", mach: (p, z) => z.replace(/(\d)\.(\d)/, "$1,$2"), grund: "Dezimalkomma statt Dezimalpunkt." },
+  { passt: p => p.t === "s", mach: (p, z) => z.replace(/: "(.*)"/, ": '$1'"), grund: "String in einfachen Anführungszeichen." },
+  { passt: (p, letzte) => !letzte, mach: (p, z) => z.replace(/,$/, ""), grund: "Komma zum nächsten Paar fehlt." },
+  { passt: (p, letzte) => letzte, mach: (p, z) => z + ",", grund: "Komma nach dem letzten Paar (Trailing Comma) ist in JSON verboten." },
+];
+const XML_FEHLER = [
+  { art: "attr", mach: z => z.replace(/="([^"]*)"/, "=$1"), grund: "Attributwert ohne Anführungszeichen." },
+  { art: "kind", mach: z => z.replace(/<\/(\w)/, (m, c) => "</" + c.toUpperCase()), grund: "End-Tag in anderer Schreibweise – XML unterscheidet Groß- und Kleinschreibung." },
+  { art: "kind", mach: z => z.replace(/<\/\w+>$/, m => m.replace("/", "")), grund: "Element wird nicht geschlossen (zweites Start-Tag statt End-Tag)." },
+  { art: "kind", mach: z => z.replace(/<(\/?)(\w+)>/g, "<$12$2>"), grund: "Elementname beginnt mit einer Ziffer." },
+  { art: "kind", mach: z => z.replace(/>([^<]+)</, ">$1 & Co<"), grund: "Unmaskiertes `&` im Text – richtig wäre `&amp;`." },
+];
+const CSV_FEHLER = [
+  { mach: z => z.replace(/;[^;]*$/, ""), grund: "Ein Feld fehlt (zu wenige Trennzeichen)." },
+  { mach: z => z.replace(/;([^;]*)$/, ",$1"), grund: "Falsches Trennzeichen `,` statt `;` → Feldanzahl stimmt nicht." },
+  { mach: z => z + ";X", grund: "Ein Feld zu viel." },
+  { mach: z => z.replace(/^(\d+);([^;]+)/, '$1;"$2 "Neu""'), grund: "Anführungszeichen im Feld nicht verdoppelt – richtig wäre `\"\"`." },
+];
+function nummeriert(zeilen) { return zeilen.map((z, i) => `${String(i + 1).padStart(2, " ")}  ${z}`).join("\n"); }
+
+G["datenformat-fehler"] = {
+  titel: "CSV, JSON, XML: Syntaxfehler finden", bereich: "Anwendungsentwicklung", modul: "FIAE-7",
+  erzeuge() {
+    const format = wahl(["JSON", "JSON", "XML", "XML", "CSV"]);
+    const anzahl = zufall() < 0.15 ? 0 : rnd(1, 3);
+    let zeilen = [], fehler = [], falle = null;
+    if (format === "JSON") {
+      const dom = wahl(JSON_DOMAENEN), paare = stichprobe(dom, rnd(4, 6)).map(([k, t, w]) => ({ k, t, v: wahl(w) }));
+      zeilen = ["{", ...paare.map((p, i) => `  "${p.k}": ${jsonWert(p.t, p.v)}${i < paare.length - 1 ? "," : ""}`), "}"];
+      const kandidaten = mische(paare.map((p, i) => i));
+      for (const i of kandidaten) {
+        if (fehler.length >= anzahl) break;
+        const p = paare[i], letzte = i === paare.length - 1, m = wahl(JSON_FEHLER.filter(x => x.passt(p, letzte)));
+        const neu = m.mach(p, zeilen[i + 1]);
+        if (neu !== zeilen[i + 1]) { zeilen[i + 1] = neu; fehler.push([i + 2, m.grund]); }
+      }
+      const frei = paare.map((p, i) => i).filter(i => paare[i].t === "b" && !fehler.some(e => e[0] === i + 2));
+      if (frei.length && zufall() < 0.5) { const i = frei[0]; zeilen[i + 1] = zeilen[i + 1].replace(/(true|false)/, '"$1"'); falle = `Zeile ${i + 2}: \`"${paare[i].v}"\` als String ist **syntaktisch gültig**, aber semantisch unsauber (Wahrheitswert gehört ohne Anführungszeichen).`; }
+    } else if (format === "XML") {
+      const fz = stichprobe([["K-OM-278", "Ford", "Mondeo"], ["K-OM-279", "Smart", "Fortwo"], ["K-OM-281", "VW", "Golf"], ["DU-AB-12", "Opel", "Corsa"]], 2);
+      zeilen = ['<?xml version="1.0" encoding="UTF-8"?>', "<fuhrpark>"];
+      const arten = [];
+      fz.forEach(([nr, marke, modell]) => {
+        zeilen.push(`  <fahrzeug nr="${nr}">`); arten.push("attr");
+        zeilen.push(`    <marke>${marke}</marke>`); arten.push("kind");
+        zeilen.push(`    <modell>${modell}</modell>`); arten.push("kind");
+        zeilen.push("  </fahrzeug>"); arten.push("ende");
+      });
+      zeilen.push("</fuhrpark>");
+      const kandidaten = mische(arten.map((a, i) => i).filter(i => arten[i] !== "ende"));
+      for (const i of kandidaten) {
+        if (fehler.length >= anzahl) break;
+        const z = i + 2, m = wahl(XML_FEHLER.filter(x => x.art === arten[i]));
+        const neu = m.mach(zeilen[z]);
+        if (neu !== zeilen[z]) { zeilen[z] = neu; fehler.push([z + 1, m.grund]); }
+      }
+      if (fehler.length < anzahl) { zeilen.push("<fuhrpark/>"); fehler.push([zeilen.length, "Zweites Wurzelelement – ein XML-Dokument hat genau eins."]); }
+      if (zufall() < 0.4) falle = "Ohne DTD oder XSD lässt sich nur die **Wohlgeformtheit** prüfen, nicht die Gültigkeit.";
+    } else {
+      const firmen = stichprobe([["Müller GmbH", "Duisburg"], ["Schmidt, Meier & Co", "Essen"], ["Koch AG", "Moers"], ["Lang Partner", "Kleve"], ["Weber Bau", "Oberhausen"]], 4);
+      zeilen = ["Nr;Name;Ort;Umsatz", ...firmen.map(([n, o], i) => `${i + 1};${n};${o};${rnd(3, 250) * 10},${zwei(rnd(0, 99))}`)];
+      const kandidaten = mische(firmen.map((x, i) => i + 1));
+      for (const z of kandidaten) {
+        if (fehler.length >= anzahl) break;
+        const m = wahl(CSV_FEHLER), neu = m.mach(zeilen[z]);
+        if (neu !== zeilen[z]) { zeilen[z] = neu; fehler.push([z + 1, m.grund]); }
+      }
+      falle = "Komma im Namen oder Dezimalkomma im Umsatz sind bei `;` als Trennzeichen **kein** Fehler.";
+    }
+    fehler.sort((a, b) => a[0] - b[0]);
+    const nummern = zeilen.map((z, i) => String(i + 1));
+    return {
+      titel: `${format}: Syntaxfehler finden`,
+      text: `In welchen Zeilen ist die **${format}-Syntax** verletzt? Tippe alle fehlerhaften Zeilen an – oder „keine“.${format === "CSV" ? " Trennzeichen ist `;`." : ""}`,
+      code: nummeriert(zeilen),
+      felder: [f("Fehlerhafte Zeilen", "mehrfach", fehler.length ? fehler.map(e => String(e[0])) : ["keine"], { optionen: [...nummern, "keine"] })],
+      weg: [...(fehler.length ? fehler.map(([z, g]) => `Zeile ${z}: ${g}`) : ["Keine Syntaxfehler – das Dokument ist korrekt."]), ...(falle ? [falle] : [])],
+    };
+  },
+};
+
+const SYN_SEM = [
+  ['{"plz": 47051, "ort": 47051}', "Semantikfehler", "Ort als Zahl ist syntaktisch gültig, aber inhaltlich sinnlos."],
+  ["<preis>12,99</preis", "Syntaxfehler", "End-Tag nicht geschlossen."],
+  ["CSV-Zeile mit 5 statt 4 Feldern", "Syntaxfehler", "Die Struktur der CSV-Datei ist verletzt."],
+  ['"geburtsdatum": "2026-02-30"', "Semantikfehler", "Den 30. Februar gibt es nicht."],
+  ['{"menge": -4} in einer Bestellung', "Semantikfehler", "Negative Bestellmenge ist fachlich falsch."],
+  ["[1, 2, 3,]", "Syntaxfehler", "Komma nach dem letzten Element."],
+  ["„Die Datenbank trinkt grüne Tabellen.“", "Semantikfehler", "Grammatisch korrekt, inhaltlich sinnlos."],
+  ['{"alter": 17, "name": "Mia"}', "korrekt", "Syntax und Bedeutung passen."],
+  ["<kunde><name>Lang</name></kunde>", "korrekt", "Wohlgeformt, Inhalt plausibel."],
+  ["{'name': 'Mia'}", "Syntaxfehler", "JSON verlangt doppelte Anführungszeichen."],
+  ['{"temperatur_c": 900} für einen Kühlschrank', "Semantikfehler", "Wert außerhalb des fachlich sinnvollen Bereichs."],
+  ["<Kunde>Lang</kunde>", "Syntaxfehler", "Groß-/Kleinschreibung von Start- und End-Tag unterscheidet sich."],
+  ['"aktiv": "false"', "Semantikfehler", "Syntaktisch ein gültiger String – gemeint ist aber ein Wahrheitswert."],
+  ["SELECT * FORM Kunde;", "Syntaxfehler", "Schlüsselwort falsch geschrieben (FROM)."],
+  ['{"preis": 19.99, "waehrung": "EUR"}', "korrekt", "Syntax und Bedeutung passen."],
+  ["Uhrzeit 25:61", "Semantikfehler", "Format hh:mm stimmt, die Werte gibt es aber nicht."],
+];
+G["syntax-semantik"] = {
+  titel: "Syntax oder Semantik?", bereich: "Anwendungsentwicklung", modul: "FIAE-7",
+  erzeuge() {
+    const it = stichprobe(SYN_SEM, 4);
+    return { titel: this.titel, text: "Liegt ein **Syntaxfehler**, ein **Semantikfehler** vor – oder ist alles **korrekt**?",
+      felder: it.map(([s, l]) => f(s, "wahl", l, { optionen: ["Syntaxfehler", "Semantikfehler", "korrekt"], code: true })),
+      weg: [...it.map(([s, l, e]) => `\`${s}\` → **${l}**: ${e}`), "Syntax = Form (richtig geschrieben). Semantik = Bedeutung (richtig gemeint). Ein Parser findet nur Syntaxfehler."] };
+  },
+};
+
+// ---------------------------------------------------------------- Normalisierung: Abhängigkeiten, Schlüssel, Normalformen
+// Zwei Entitätstypen (e1, e2) und eine n:m-Beziehung. f → g ist eine transitive Kette über ein Nichtschlüsselattribut.
+const NF_SZENARIEN = [
+  { tabelle: "Kursbuchung", e1: { key: "TN_Nr", tab: "Teilnehmer", werte: ["501", "502", "503", "504"], attr: "Name", pool: ["Brandt", "Koch", "Wolf", "Yilmaz"], f: "PLZ", fwerte: ["47051", "46045"], g: "Ort", gmap: { 47051: "Duisburg", 46045: "Oberhausen" }, ftab: "Ort" },
+    e2: { key: "Kurs_Nr", tab: "Kurs", werte: ["K10", "K12", "K15"], attr: "Titel", pool: ["Excel Basis", "Python Start", "SQL Kompakt"], f: "Dozent_Nr", fwerte: ["D3", "D7"], g: "Dozent", gmap: { D3: "Öztürk", D7: "Lang" }, ftab: "Dozent" },
+    rel: { attr: "bezahlt", pool: ["ja", "nein"], tab: "Buchung" } },
+  { tabelle: "Projektzuordnung", e1: { key: "MaNr", tab: "Mitarbeiter", werte: ["7", "9", "11", "14"], attr: "MaName", pool: ["Sokolow", "Yilmaz", "Zeiss", "Özdemir"], f: "AbtNr", fwerte: ["1", "2"], g: "Abteilung", gmap: { 1: "Einkauf", 2: "Vertrieb" }, ftab: "Abteilung" },
+    e2: { key: "ProjNr", tab: "Projekt", werte: ["P1", "P2", "P3"], attr: "ProjName", pool: ["Datathon", "Fuhrpark-DB", "Open-Data-Portal"] },
+    rel: { attr: "Stunden", pool: ["8", "12", "20", "5"], tab: "Zuordnung" } },
+  { tabelle: "Bestellposition", e1: { key: "BestNr", tab: "Bestellung", werte: ["1", "2", "3", "4"], attr: "Datum", pool: ["2026-11-02", "2026-11-03", "2026-11-05", "2026-11-09"], f: "KdNr", fwerte: ["K1", "K2"], g: "KdName", gmap: { K1: "Meier", K2: "Schulz" }, ftab: "Kunde" },
+    e2: { key: "ArtNr", tab: "Artikel", werte: ["A1", "A2", "A3"], attr: "ArtName", pool: ["Maus", "Tastatur", "Monitor"] },
+    rel: { attr: "Menge", pool: ["1", "2", "5", "3"], tab: "Position" } },
+  { tabelle: "Ausleihe", e1: { key: "Kennzeichen", tab: "Fahrzeug", werte: ["K-OM-278", "K-OM-279", "K-OM-281"], attr: "Modell", pool: ["Ford Mondeo", "Smart Fortwo", "VW Golf"] },
+    e2: { key: "MaNr", tab: "Mitarbeiter", werte: ["6", "11", "34"], attr: "MaName", pool: ["Özdemir", "Zeiss", "Sokolow"], f: "AbtNr", fwerte: ["1", "2"], g: "Abteilung", gmap: { 1: "Einkauf", 2: "Vertrieb" }, ftab: "Abteilung" },
+    rel: { attr: "km", pool: ["25", "31", "52", "149"], tab: "Ausleihe" } },
+];
+function nfSpalten(s) {
+  const e = x => [x.key, x.attr, ...(x.f ? [x.f, x.g] : [])];
+  return [...e(s.e1), ...e(s.e2), s.rel.attr];
+}
+// Erzeugt 5–6 Zeilen: jeder e1-Wert mehrfach, f-Werte wiederholt (sonst wären die Abhängigkeiten nicht sichtbar)
+function nfZeilen(s) {
+  const n1 = Math.min(s.e1.werte.length, 3), n2 = Math.min(s.e2.werte.length, 3);
+  const i1 = stichprobe(s.e1.werte.map((v, i) => i), n1), i2 = stichprobe(s.e2.werte.map((v, i) => i), n2);
+  const inst = (e, idx) => idx.map((i, k) => {
+    const o = { [e.key]: e.werte[i], [e.attr]: e.pool[i] };
+    if (e.f) { o[e.f] = e.fwerte[k % e.fwerte.length]; o[e.g] = e.gmap[o[e.f]]; }
+    return o;
+  });
+  const a = inst(s.e1, i1), b = inst(s.e2, i2);
+  const paare = mische(a.flatMap(x => b.map(y => [x, y]))).slice(0, rnd(5, 6));
+  // jeder e1-Wert mindestens zweimal, damit partielle Abhängigkeiten sichtbar werden
+  a.forEach(x => { while (paare.filter(p => p[0] === x).length < 2) { const y = b.find(y => !paare.some(p => p[0] === x && p[1] === y)); if (!y) break; paare.push([x, y]); } });
+  return paare.map(([x, y]) => Object.assign({}, x, y, { [s.rel.attr]: wahl(s.rel.pool) }));
+}
+function fdGilt(zeilen, X, Y) {
+  const m = new Map();
+  for (const r of zeilen) { const k = X.map(x => r[x]).join("|"); if (m.has(k) && m.get(k) !== r[Y]) return false; m.set(k, r[Y]); }
+  return true;
+}
+function fdGegenbeispiel(zeilen, X, Y) {
+  for (let i = 0; i < zeilen.length; i++) for (let j = i + 1; j < zeilen.length; j++)
+    if (X.every(x => zeilen[i][x] === zeilen[j][x]) && zeilen[i][Y] !== zeilen[j][Y]) return `${X.map(x => `${x} = ${zeilen[i][x]}`).join(", ")} kommt mit ${Y} = ${zeilen[i][Y]} **und** ${zeilen[j][Y]} vor`;
+  return "";
+}
+function eindeutig(zeilen, K) { return new Set(zeilen.map(r => K.map(k => r[k]).join("|"))).size === zeilen.length; }
+function fdText(X, Y) { return `${X.length > 1 ? "(" + X.join(", ") + ")" : X[0]} → ${Y}`; }
+function nfTabelle(s, zeilen) { const sp = nfSpalten(s); return [sp, ...zeilen.map(r => sp.map(c => r[c]))]; }
+
+G["fd-pruefen"] = {
+  titel: "Funktionale Abhängigkeiten prüfen", bereich: "Anwendungsentwicklung", modul: "FIAE-5",
+  erzeuge() {
+    for (let versuch = 0; versuch < 50; versuch++) {
+      const s = wahl(NF_SZENARIEN), zeilen = nfZeilen(s), e1 = s.e1, e2 = s.e2, K = [e1.key, e2.key];
+      const wahr = [[[e1.key], e1.attr], [[e2.key], e2.attr], [K, s.rel.attr], ...(e1.f ? [[[e1.key], e1.f], [[e1.f], e1.g]] : []), ...(e2.f ? [[[e2.f], e2.g]] : [])];
+      const kandidatenFalsch = [[[e1.key], e2.key], [[e2.key], e1.key], [[e1.key], s.rel.attr], [[e2.key], s.rel.attr], [[e2.key], e1.attr], ...(e1.f ? [[[e1.f], e1.key], [[e1.g], e1.key]] : []), ...(e2.f ? [[[e2.f], e2.key]] : [])];
+      const falsch = kandidatenFalsch.filter(([X, Y]) => !fdGilt(zeilen, X, Y));
+      if (!wahr.every(([X, Y]) => fdGilt(zeilen, X, Y)) || falsch.length < 2) continue;
+      const nW = rnd(1, 3), auswahl = mische([...stichprobe(wahr, nW).map(x => [...x, true]), ...stichprobe(falsch, 4 - nW).map(x => [...x, false])]);
+      return { titel: this.titel, text: `Tabelle **${s.tabelle}**. Gilt die funktionale Abhängigkeit laut den Daten?`,
+        tabelle: nfTabelle(s, zeilen),
+        felder: auswahl.map(([X, Y, ok]) => f(fdText(X, Y), "wahl", ok ? "gilt" : "gilt nicht", { optionen: ["gilt", "gilt nicht"], code: true })),
+        weg: [...auswahl.map(([X, Y, ok]) => ok ? `${fdText(X, Y)} **gilt**: zu jedem Wert links gibt es genau einen Wert rechts.` : `${fdText(X, Y)} **gilt nicht**: ${fdGegenbeispiel(zeilen, X, Y)}.`),
+          "Widerlegen geht mit einem Gegenbeispiel: derselbe Wert links, verschiedene Werte rechts. Gleiche Beispieldaten beweisen eine Abhängigkeit nicht – in der Prüfung zählt zusätzlich die fachliche Bedeutung."] };
+    }
+    throw new Error("Keine FD-Aufgabe erzeugbar");
+  },
+};
+
+G["schluessel-finden"] = {
+  titel: "Primärschlüssel bestimmen", bereich: "Anwendungsentwicklung", modul: "FIAE-5",
+  erzeuge() {
+    for (let versuch = 0; versuch < 50; versuch++) {
+      const s = wahl(NF_SZENARIEN), zeilen = nfZeilen(s), K = [s.e1.key, s.e2.key];
+      if (!eindeutig(zeilen, K) || eindeutig(zeilen, [s.e1.key]) || eindeutig(zeilen, [s.e2.key])) continue;
+      const kurz = X => X.length > 1 ? `(${X.join(", ")})` : X[0];
+      const ablenker = [[s.e1.key], [s.e2.key], [s.e1.attr], [s.e1.key, s.rel.attr], [s.e1.key, s.e2.key, s.rel.attr]].filter(X => X.length === 3 || !eindeutig(zeilen, X));
+      if (ablenker.length < 3) continue;
+      const opt = mische([kurz(K), ...stichprobe(ablenker, 3).map(kurz)]);
+      return { titel: this.titel, text: `Tabelle **${s.tabelle}**. Welcher **Primärschlüssel** ist geeignet? In welcher **höchsten Normalform** ist die Tabelle?`,
+        tabelle: nfTabelle(s, zeilen),
+        felder: [f("Primärschlüssel", "wahl", kurz(K), { optionen: opt }), f("Höchste Normalform", "wahl", "1. NF", { optionen: ["keine (0. NF)", "1. NF", "2. NF", "3. NF"] })],
+        weg: [`${s.e1.key} allein und ${s.e2.key} allein kommen mehrfach vor → nicht eindeutig.`,
+          `**${kurz(K)}** ist eindeutig, nie leer und **minimal** (kein Teil allein reicht). Eine Kombination mit einem zusätzlichen Attribut wäre eindeutig, aber nicht minimal.`,
+          `Die Tabelle ist in der **1. NF** (alle Werte atomar), aber nicht in der 2. NF: ${s.e1.attr} hängt nur von ${s.e1.key} ab (**partielle** Abhängigkeit).`,
+          `Zerlegung in die 2. NF: ${s.e1.tab}(${s.e1.key}, …) · ${s.e2.tab}(${s.e2.key}, …) · ${s.rel.tab}(${s.e1.key}↑, ${s.e2.key}↑, ${s.rel.attr}) – ↑ = Fremdschlüssel`] };
+    }
+    throw new Error("Keine Schlüssel-Aufgabe erzeugbar");
+  },
+};
+
+// Relationenschema → höchste NF und Art des Verstoßes
+function nfFall(s) {
+  const e = wahl([s.e1, s.e2].filter(x => x.f).length ? [s.e1, s.e2].filter(x => x.f) : [s.e1]), andere = e === s.e1 ? s.e2 : s.e1;
+  const u = x => `_${x}_`;
+  const faelle = [
+    () => ({ schema: `${s.tabelle}(${u(s.e1.key)}, ${u(s.e2.key)}, ${s.e1.attr}, ${s.rel.attr})`, fds: [fdText([s.e1.key], s.e1.attr), fdText([s.e1.key, s.e2.key], s.rel.attr)], nf: "1. NF", grund: "partielle Abhängigkeit", erkl: `${s.e1.attr} hängt nur von ${s.e1.key}, also von einem **Teil** des Schlüssels ab.` }),
+    () => ({ schema: `${s.rel.tab}(${u(s.e1.key)}, ${u(s.e2.key)}, ${s.rel.attr})`, fds: [fdText([s.e1.key, s.e2.key], s.rel.attr)], nf: "3. NF", grund: "kein Verstoß", erkl: `${s.rel.attr} hängt voll vom ganzen Schlüssel ab, es gibt keine weiteren Nichtschlüsselattribute.` }),
+    ...(e.f ? [
+      () => ({ schema: `${e.tab}(${u(e.key)}, ${e.attr}, ${e.f}, ${e.g})`, fds: [fdText([e.key], e.attr), fdText([e.key], e.f), fdText([e.f], e.g)], nf: "2. NF", grund: "transitive Abhängigkeit", erkl: `Einfacher Schlüssel → automatisch 2. NF. Aber ${e.key} → ${e.f} → ${e.g}: ${e.g} hängt über das Nichtschlüsselattribut ${e.f} ab.` }),
+      () => ({ schema: `${e.tab}(${u(e.key)}, ${e.attr}, ${e.f}↑)`, fds: [fdText([e.key], e.attr), fdText([e.key], e.f)], nf: "3. NF", grund: "kein Verstoß", erkl: `${e.g} ist in eine eigene Tabelle ${e.ftab}(${e.f}, ${e.g}) ausgelagert – keine transitive Abhängigkeit mehr.` }),
+    ] : []),
+    () => ({ schema: `${andere.tab}(${u(andere.key)}, ${andere.attr}, Telefonnummern)`, fds: [fdText([andere.key], andere.attr)], beispiel: "Telefonnummern = „0203-1234, 0171-55667“", nf: "keine (0. NF)", grund: "nicht atomar", erkl: "Eine Zelle enthält mehrere Werte (Wiederholungsgruppe) → nicht einmal 1. NF." }),
+  ];
+  return wahl(faelle)();
+}
+G["normalform"] = {
+  titel: "Normalform bestimmen", bereich: "Anwendungsentwicklung", modul: "FIAE-5",
+  erzeuge() {
+    const s = wahl(NF_SZENARIEN), c = nfFall(s);
+    return { titel: this.titel,
+      text: `Relation (Schlüssel zwischen \`_…_\`): \`${c.schema}\`\nEs gelten: ${c.fds.map(x => "`" + x + "`").join(" · ")}${c.beispiel ? "\nBeispielwert: " + c.beispiel : ""}\nIn welcher **höchsten** Normalform ist die Relation, und was verhindert die nächste?`,
+      felder: [f("Höchste Normalform", "wahl", c.nf, { optionen: ["keine (0. NF)", "1. NF", "2. NF", "3. NF"] }),
+        f("Grund", "wahl", c.grund, { optionen: ["nicht atomar", "partielle Abhängigkeit", "transitive Abhängigkeit", "kein Verstoß"] })],
+      weg: [c.erkl, "Prüfreihenfolge: 1. NF – alle Werte atomar? · 2. NF – hängt jedes Nichtschlüsselattribut vom **ganzen** Schlüssel ab? (nur bei zusammengesetztem Schlüssel relevant) · 3. NF – hängt ein Nichtschlüsselattribut von einem anderen Nichtschlüsselattribut ab?"] };
   },
 };
 

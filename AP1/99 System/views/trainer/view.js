@@ -55,6 +55,8 @@ function render() {
   const karte = h("div", { class: "ap1-karte" });
   karte.appendChild(h("div", { class: "ap1-karte-titel" }, a.titel, h("span", { class: "ap1-badge" }, `Modul ${lib.trainerModul(S.typ)}`)));
   karte.appendChild(h("div", { class: "ap1-text", html: fmt(a.text) }));
+  if (a.svg) karte.appendChild(h("div", { class: "ap1-scroll ap1-diagramm", html: a.svg }));
+  if (a.hinweis) karte.appendChild(h("div", { class: "ap1-meta", html: fmt(a.hinweis) }));
   if (a.tabelle) karte.appendChild(lib.tabelle(a.tabelle));
   if (a.code) karte.appendChild(h("pre", { class: "ap1-code" }, a.code));
 
@@ -63,19 +65,37 @@ function render() {
   a.felder.forEach((fd, i) => {
     const r = ergebnisse[i];
     let eingabe;
-    if (fd.art === "wahl") {
+    const setze = (wert) => { S.eingaben[fd.key] = wert; if (S.geprueft) { S.geprueft = false; } render(); };
+    if (fd.art === "wahl" && fd.optionen.length <= 6) {
+      // Antippen statt Dropdown: große Schaltflächen, auf Handy und Tablet bequemer
+      eingabe = h("div", { class: "ap1-wahl", role: "radiogroup" }, fd.optionen.map(o => h("button", {
+        class: `ap1-wahl-knopf ${S.eingaben[fd.key] === o ? "gewaehlt" : ""} ${r && o === fd.loesung && !r.ok ? "loesung" : ""}`,
+        role: "radio", "aria-checked": S.eingaben[fd.key] === o ? "true" : "false", onclick: () => setze(o) }, o)));
+    } else if (fd.art === "wahl") {
       eingabe = h("select", { class: "dropdown", onchange: (ev) => { S.eingaben[fd.key] = ev.target.value; } },
         h("option", { value: "" }, "– bitte wählen –"), fd.optionen.map(o => h("option", { value: o }, o)));
       eingabe.value = S.eingaben[fd.key] || "";
+    } else if (fd.art === "mehrfach") {
+      const gewaehlt = new Set(String(S.eingaben[fd.key] || "").split(",").filter(Boolean));
+      eingabe = h("div", { class: "ap1-wahl ap1-wahl-kompakt" }, fd.optionen.map(o => h("button", {
+        class: `ap1-wahl-knopf ${gewaehlt.has(o) ? "gewaehlt" : ""} ${r && !r.ok && fd.loesung.includes(o) ? "loesung" : ""}`,
+        "aria-pressed": gewaehlt.has(o) ? "true" : "false",
+        onclick: () => {
+          if (o === "keine") { gewaehlt.clear(); gewaehlt.add(o); } else { gewaehlt.delete("keine"); gewaehlt.has(o) ? gewaehlt.delete(o) : gewaehlt.add(o); }
+          setze([...gewaehlt].join(","));
+        } }, o)));
     } else {
-      eingabe = h("input", { type: "text", autocomplete: "off", spellcheck: "false", placeholder: fd.art === "zahl" ? "Zahl, z. B. 12,5" : "",
+      const zahl = fd.art === "zahl";
+      eingabe = h("input", { type: "text", autocomplete: "off", spellcheck: "false", autocorrect: "off", autocapitalize: "off",
+        inputmode: zahl ? "decimal" : null, enterkeyhint: "done", placeholder: zahl ? "Zahl, z. B. 12,5" : "",
         value: S.eingaben[fd.key] || "",
         oninput: (ev) => { S.eingaben[fd.key] = ev.target.value; },
         onkeydown: (ev) => { if (ev.key === "Enter") { ev.preventDefault(); pruefen(); } } });
     }
     const status = !r ? "" : r.ok ? "ok" : r.teilweise ? "teilweise" : "falsch";
-    felder.appendChild(h("label", { class: `ap1-feld ${status}` },
-      h("span", { class: "ap1-feld-label" }, fd.label),
+    // Bei Schaltflächen kein <label>: ein Tipp auf den Text würde sonst die erste Schaltfläche auslösen
+    felder.appendChild(h(eingabe.tagName === "DIV" ? "div" : "label", { class: `ap1-feld ${status} ${eingabe.tagName === "DIV" ? "ap1-feld-breit" : ""}` },
+      h("span", { class: `ap1-feld-label ${fd.code ? "ap1-feld-code" : ""}` }, fd.label),
       eingabe,
       r ? h("span", { class: "ap1-feld-status" }, r.ok ? "✓" : r.teilweise ? "≈" : "✗") : null,
       r && !r.ok ? h("span", { class: "ap1-feld-hinweis" }, (r.hinweis ? r.hinweis + " " : "") + (S.loesungOffen || S.geprueft ? `Lösung: ${fd.anzeige ?? formatLoesung(fd)}` : "")) : null));
